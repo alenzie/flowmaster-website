@@ -11,7 +11,7 @@ const spotlight = [
     caption: 'Events tab preview',
     image: '/images/roadmap/events-preview.jpg',
     alt: 'The Events tab: a scanned recording with its events on a timeline and a list of detected moments with Jump buttons',
-    lead: 'Flowmaster scans the pixels on your screen, and finds the moments for you.',
+    lead: 'Flowmaster scans your recordings, and finds the moments for you.',
     points: [
       'Runs after you record, on your PC. The scan itself uses no AI.',
       'Reads HUD cues like hit markers and the kill feed, plus game sounds.',
@@ -86,7 +86,7 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
       <div class="ft-intro">
         <p class="label">Roadmap</p>
         <h1 class="display ft-title">The future <span>of Flowmaster<i class="ft-stop" aria-hidden="true"></i></span></h1>
-        <p class="ft-lede">Events and Flow AI are in development for the December release. Here’s what they do, and what comes after.</p>
+        <p class="ft-lede">Events and Flow AI are Premium, launching soon. Here’s what they do, and what comes after.</p>
       </div>
 
       <nav class="ft-index" aria-label="On this page">
@@ -97,7 +97,7 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
               <a href={`#${item.id}`}>
                 <span class="ft-index-num">{num(i)}</span>
                 <span class="ft-index-name">{item.name}</span>
-                <span class="ft-state ft-state--dev"><i aria-hidden="true"></i>In development &middot; December</span>
+                <span class="ft-state ft-state--dev"><i aria-hidden="true"></i>Premium &middot; launching soon</span>
               </a>
             </li>
           ))}
@@ -124,15 +124,15 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
     </div>
   </section>
 
-  <!-- IN DEVELOPMENT: Events and Flow AI -->
+  <!-- PREMIUM, LAUNCHING SOON: Events and Flow AI -->
   {spotlight.map((item, i) => (
     <section class="ft-feature" id={item.id} aria-labelledby={`${item.id}-title`}>
       <div class={`wrap ft-feature-grid ${i % 2 ? 'ft-feature-grid--flip' : ''}`}>
         <div class="ft-feature-copy" data-reveal>
           <p class="ft-tag">
             <span>{num(i)}</span>
-            <span class="ft-state ft-state--dev"><i aria-hidden="true"></i>In development</span>
-            <span class="ft-tag-when">December release</span>
+            <span class="ft-state ft-state--dev"><i aria-hidden="true"></i>Premium</span>
+            <span class="ft-tag-when">Launching soon</span>
           </p>
           <h2 id={`${item.id}-title`} class="display ft-h2 ft-feature-title">{item.name}<i class="ft-stop ft-stop--y" aria-hidden="true"></i></h2>
           <p class="ft-feature-lead">{item.lead}</p>
@@ -142,7 +142,7 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
         </div>
         <figure class="ft-shot" data-reveal style="--reveal-delay:.12s">
           <img src={item.image} alt={item.alt} loading="lazy" width="1080" height="800" />
-          <figcaption class="label"><span>{item.caption}</span><span>In development &middot; December</span></figcaption>
+          <figcaption class="label"><span>{item.caption}</span><span>Premium &middot; launching soon</span></figcaption>
         </figure>
       </div>
     </section>

@@ -875,7 +875,7 @@ function AppWindow({ c, T, tab, children, railPreset, energy, presetLabel, railN
             <span key={col} style={{ width: 4, height: 4, borderRadius: 1, background: col }} />
           ))}
         </div>
-        <span style={{ fontSize: 12, whiteSpace: 'nowrap' }}>Flowmaster Beta 0.2.1</span>
+        <span style={{ fontSize: 12, whiteSpace: 'nowrap' }}>Flowmaster Beta 0.2.2</span>
         <span style={{ flex: 1 }} />
         {['—', '□', '✕'].map(g => (
           <span key={g} style={{
@@ -894,6 +894,8 @@ function AppWindow({ c, T, tab, children, railPreset, energy, presetLabel, railN
         <div style={tabStyle('mark')}>MARK</div>
         <div style={tabStyle('clip')}>CLIP</div>
         <div style={tabStyle('clean')}>CLEAN</div>
+        <div style={tabStyle('events')}>EVENTS</div>
+        <div style={tabStyle('flow')}>FLOW AI</div>
       </div>
       <div style={{ flex: 1, minHeight: 0, display: 'flex', overflow: 'hidden' }}>
         <div style={{ flex: 1, minWidth: 0, overflow: 'hidden', padding: 16, background: c.bg0 }}>{children}</div>

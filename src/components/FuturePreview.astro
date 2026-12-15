@@ -1,7 +1,7 @@
 ---
 import Button from './Button.astro';
 
-// Owner 2026-11-23: Events and Flow AI are the current work, timed for the December release.
+// Owner 2026-12-14: Events and Flow AI are Premium, launching soon.
 // The mobile companion app is loosely planned. Facts from flowmastersuite docs/roadmap
 // (event-detection and editing-assistant master plans). No accuracy figures or pricing until set.
 const coming = [
@@ -9,7 +9,7 @@ const coming = [
     name: 'Events',
     image: '/images/roadmap/events-preview.jpg',
     alt: 'The Events tab: a scanned recording with its events on a timeline and a list of detected moments with Jump buttons',
-    lead: 'Flowmaster scans the pixels on your screen.',
+    lead: 'Flowmaster scans your recordings.',
     body: 'After you record, Events reads the HUD and game sounds in your footage and finds the kills, objectives and round wins for you. Every moment lands on a timeline you can jump through and clip from, alongside your own marks.',
   },
   {
@@ -24,12 +24,12 @@ const coming = [
 
 <section id="future-preview" class="section-padding bg-bg-secondary">
   <div class="container-main">
-    <p class="future-kicker">Coming in December</p>
+    <p class="future-kicker">Premium, launching soon</p>
     <h2 class="text-3xl md:text-4xl font-bold text-center mb-4">
       Coming to <span class="text-brand-red">Flowmaster</span>
     </h2>
     <p class="text-text-secondary text-center max-w-2xl mx-auto mb-12">
-      Two new tabs, Events and Flow AI, are in development for the December release.
+      Two new Premium tabs, Events and Flow AI, are launching soon.
     </p>
 
     <div class="grid lg:grid-cols-2 gap-8">
@@ -37,7 +37,7 @@ const coming = [
         <article class="future-card">
           <div class="future-shot">
             <img src={item.image} alt={item.alt} loading="lazy" width="1080" height="800" />
-            <span class="future-tag">In development</span>
+            <span class="future-tag">Premium</span>
           </div>
           <div class="future-copy">
             <h3>{item.name}</h3>
