@@ -1,239 +1,115 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import service from '../data/supabase.json';
+import ReleasePreferences from '../components/ReleasePreferences.astro';
+import { config, signInReady } from '../lib/backend';
 ---
-<BaseLayout title="Your Flowmaster account" description="Sign in or create a free Flowmaster account with Google or email. Paid upgrades are unavailable.">
+<BaseLayout title="Your Flowmaster account" description="Sign in or create a free Flowmaster account. Paid upgrades are unavailable.">
   <section class="account-shell">
     <div class="account-intro"><p class="label">Account</p><h1 class="display account-title">One account.<br /><span>Every Moment.</span></h1><p>Create a free account to use Flowmaster. Mark, Clip and Clean are free. Creating another account or reinstalling keeps that PC’s existing usage.</p><p>Paid trials and upgrades are unavailable.</p></div>
     <div class="account-card">
       <h2 id="account-title">Sign in</h2>
-      {!service.emailReady && <p class="account-service-status" role="status">Free account signup and password-reset emails are being connected. These options will open when email delivery is verified. Existing accounts can still sign in.</p>}
-      <p id="account-message" role="status" aria-live="polite"></p>
-      <div id="account-google-options">
-        <button id="account-google" type="button" disabled aria-describedby="account-google-status">
-          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65Z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.78-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.53 2.56 10.78l7.97-6.19Z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.92 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/></svg>
-          <span>Continue with Google</span>
-        </button>
-        <p id="account-google-status" role="status">Checking Google sign-in…</p>
-        <div class="account-divider"><span>or use email</span></div>
-      </div>
-      <form id="account-form">
-        <label for="account-email">Email</label><input id="account-email" type="email" autocomplete="email" required />
-        <label for="account-password">Password</label><input id="account-password" type="password" autocomplete="current-password" required minlength="8" />
-        <button id="account-submit" type="submit">Sign in</button>
-      </form>
-      <div id="account-options"><button id="account-switch" type="button" disabled={!service.emailReady}>Create a free account</button><button id="account-recover" type="button" disabled={!service.emailReady}>Forgot your password?</button></div>
-      <form id="password-form" hidden>
-        <label for="new-password">New password</label><input id="new-password" type="password" autocomplete="new-password" required minlength="8" />
-        <label for="confirm-password">Confirm password</label><input id="confirm-password" type="password" autocomplete="new-password" required minlength="8" />
-        <button type="submit">Save password</button>
-        <button id="password-cancel" type="button" hidden>Back to your account</button>
-      </form>
-      <div id="account-signed-in" hidden><p id="account-ready">Your account is ready. Open Flowmaster and sign in with the same email and password.</p><button id="account-set-password" type="button" hidden>Set a Flowmaster password</button><a href="/download">Download details →</a>
-        <section id="release-preferences" class="release-preferences" aria-labelledby="release-preferences-title" hidden>
-          <h3 id="release-preferences-title">Release emails</h3>
-          <p>Occasional news when Flowmaster has something new. This is optional and separate from account and security emails.</p>
-          <form id="release-preferences-form">
-            <label class="release-preferences-choice" for="release-email-enabled"><input id="release-email-enabled" type="checkbox" disabled /><span id="release-consent-text">Email me Flowmaster release announcements and product updates. I can unsubscribe at any time.</span></label>
-            <button id="release-preferences-save" type="submit" disabled>Save email preference</button>
-          </form>
-          <button id="release-preferences-unsubscribe" type="button">Unsubscribe from release emails</button>
-          <button id="release-preferences-retry" type="button" hidden>Try loading preferences again</button>
-          <p id="release-preferences-message" role="status" aria-live="polite"></p>
-        </section>
-        <button id="account-signout" type="button">Sign out of this browser</button></div>
+      <p id="account-message" role="status" aria-live="polite">{signInReady ? 'Checking your sign-in…' : <>Account sign-in isn’t available on this page yet. For help, email <a href="mailto:support@flowmastersuite.com">support@flowmastersuite.com</a>.</>}</p>
+      {signInReady && <>
+        <div id="account-options">
+          {!config.emailReady && <p class="account-service-status" role="status" aria-live="polite">Free account signup is being connected. It will open when email delivery is verified. Existing accounts can still sign in.</p>}
+          <button id="account-signin" class="primary-action" type="button" disabled>Sign in</button>
+          <button id="account-signup" type="button" disabled>Create account</button>
+          <p>You’ll sign in or create your account on Flowmaster’s secure sign-in page.</p>
+        </div>
+        <div id="account-signed-in" hidden>
+          <dl id="account-identity" class="account-identity" hidden><dt>Email</dt><dd id="account-identity-email"></dd><dt>Account ID</dt><dd id="account-identity-id"></dd></dl>
+          <a id="account-download" href="/download" hidden>Download details →</a>
+          <button id="account-retry" type="button" hidden>Try again</button>
+          <ReleasePreferences />
+          <button id="account-signout" type="button">Sign out of this browser</button>
+        </div>
+      </>}
       <p class="account-note">An internet connection is required to sign in and to start new work. <a href="/privacy">How we use your data</a> · <a href="/terms">Terms of Service</a></p>
     </div>
   </section>
 </BaseLayout>
 <script>
-  import { createClient, type Session } from '@supabase/supabase-js';
-  import config from '../data/supabase.json';
-  let recovery = new URLSearchParams(location.hash.slice(1)).get('type') === 'recovery';
-  const db = createClient(config.url, config.publishableKey, { auth: { storage: sessionStorage } });
+  import { config, signInReady } from '../lib/backend';
+  import type { AccountClient, IdentityResult } from '../lib/account';
   const $ = (id: string) => document.getElementById(id)!;
-  const input = (id: string) => $(id) as HTMLInputElement;
   const message = (text: string) => { $('account-message').textContent = text; };
-  let signup = false;
-  let settingPassword = false;
-  let activeSession: Session | null = null;
-  let preferenceEpoch = 0;
-  let preferenceSessionKey = '';
-  let consentVersion = '';
-  let preferenceLoaded = false;
-  let preferenceBlocked = false;
-  const preferenceMessage = (text: string) => { $('release-preferences-message').textContent = text; };
-  const preferenceButton = (id: string) => $(id) as HTMLButtonElement;
-  function preferenceControls(busy = false) {
-    input('release-email-enabled').disabled = busy || !preferenceLoaded || preferenceBlocked;
-    preferenceButton('release-preferences-save').disabled = busy || !preferenceLoaded || preferenceBlocked;
-    preferenceButton('release-preferences-unsubscribe').disabled = busy;
-  }
-  async function preferenceRequest(session: Session, payload: Record<string, unknown>) {
-    const response = await fetch(`${config.url}/functions/v1/account-email-preferences`, {
-      method: 'POST', headers: { apikey: config.publishableKey, Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload), signal: AbortSignal.timeout(12000),
+  async function start() {
+    if (!signInReady) return;
+    const url = new URL(location.href);
+    const hadCode = url.searchParams.has('code');
+    const providerError = url.searchParams.has('error');
+    const callbackMessage = providerError ? url.searchParams.get('error') === 'access_denied'
+      ? 'Sign-in wasn’t completed. Please try again.' : 'Sign-in could not be completed. Please try again.' : '';
+    if (providerError) {
+      for (const key of ['error', 'error_description', 'error_uri', 'state']) url.searchParams.delete(key);
+      history.replaceState(null, '', url);
+    }
+    await customElements.whenDefined('release-preferences');
+    const preferences = $('release-preferences') as HTMLElement & { setClient(client: AccountClient | null): void };
+    const signin = $('account-signin') as HTMLButtonElement;
+    const signup = $('account-signup') as HTMLButtonElement;
+    const retry = $('account-retry') as HTMLButtonElement;
+    let client: AccountClient | null = null;
+    let epoch = 0;
+    let unverified = false;
+    const buttons = (busy: boolean) => { signin.disabled = busy || !client; signup.disabled = busy || !client || !config.emailReady; };
+    function show(result: IdentityResult, text = '') {
+      preferences.setClient(null);
+      const signedIn = result.status !== 'signed_out';
+      $('account-options').hidden = signedIn;
+      $('account-signed-in').hidden = !signedIn;
+      const verified = result.status === 'ok' && result.verified;
+      unverified = result.status === 'ok' && !result.verified;
+      $('account-identity').hidden = !verified;
+      $('account-download').hidden = !verified;
+      $('account-identity-email').textContent = verified ? result.identity.email ?? '' : '';
+      $('account-identity-id').textContent = verified ? result.identity.id : '';
+      retry.hidden = !signedIn || verified;
+      // Without a loaded session the library cannot end the one at the sign-in provider, so do not offer it.
+      $('account-signout').hidden = !client?.getUser();
+      retry.disabled = false; retry.textContent = unverified ? 'Check again' : 'Try again';
+      $('account-title').textContent = result.status === 'signed_out' ? 'Sign in' : result.status === 'maintenance' ? 'Maintenance' : result.status === 'unavailable' ? 'Account unavailable' : verified ? 'You’re signed in' : 'Verify your email';
+      message(text || (result.status === 'maintenance' ? 'Accounts are in maintenance. Please try again shortly.' : result.status === 'unavailable' ? 'We couldn’t reach the account service. Please try again.' : result.status === 'ok' ? verified ? 'Your account is ready. Open Flowmaster and sign in with this account.' : 'Check your inbox for the verification email, then come back and select Check again.' : ''));
+      if (verified) preferences.setClient(client);
+      buttons(false);
+    }
+    const { openClient, readIdentity } = await import('../lib/account');
+    async function check(fresh = false, forceRefresh = false, first = false) {
+      const current = ++epoch;
+      retry.disabled = true;
+      if (!client) {
+        try {
+          const opened = await openClient();
+          if (current !== epoch) { opened.client.dispose(); return; }
+          client = opened.client; fresh = opened.freshSignIn;
+        } catch { if (current === epoch) show({ status: 'unavailable' }, callbackMessage); return; }
+      }
+      const result = await readIdentity(client, fresh, forceRefresh);
+      if (current !== epoch) return;
+      const failure = first && result.status !== 'ok' && (providerError || (hadCode && !client.getUser()));
+      show(result, failure ? callbackMessage || 'Sign-in could not be completed. Please try again.' : result.status === 'signed_out' && client.getUser() ? 'Your sign-in has expired. Please sign in again.' : '');
+    }
+    for (const [button, action] of [[signin, 'signIn'], [signup, 'signUp']] as const) {
+      button.addEventListener('click', async () => {
+        if (!client) return;
+        buttons(true);
+        try { await client[action](); }
+        catch { message('Sign-in could not start. Please try again.'); buttons(false); }
+      });
+    }
+    retry.addEventListener('click', () => { void check(false, unverified); });
+    $('account-signout').addEventListener('click', async () => {
+      ++epoch; show({ status: 'signed_out' });
+      try { client?.signOut({ returnTo: 'https://flowmaster.live/account' }); }
+      catch (error) {
+        const { NoSessionError } = await import('@workos-inc/authkit-js');
+        if (!(error instanceof NoSessionError)) message('Sign-out could not be completed. Please try again.');
+      }
     });
-    if (!response.ok) throw new Error(response.status === 401 ? 'Your sign-in has expired. Sign in again to manage release emails.' : 'Your email preference could not be confirmed. Please try again.');
-    const result = await response.json();
-    if (typeof result.enabled !== 'boolean' || typeof result.blocked !== 'boolean' || result.consentVersion !== 'release-updates-v1' || typeof result.consentText !== 'string') throw new Error('Your email preference could not be confirmed. Please try again.');
-    return result as { enabled: boolean; blocked: boolean; consentVersion: string; consentText: string };
+    window.addEventListener('pageshow', event => { if (event.persisted) buttons(false); });
+    await check(false, false, true);
   }
-  function applyPreference(result: { enabled: boolean; blocked: boolean; consentVersion: string; consentText: string }) {
-    preferenceLoaded = true; preferenceBlocked = result.blocked; consentVersion = result.consentVersion;
-    input('release-email-enabled').checked = result.enabled;
-    $('release-consent-text').textContent = result.consentText;
-    $('release-preferences-retry').hidden = true;
-  }
-  async function loadPreference(session: Session) {
-    const epoch = ++preferenceEpoch;
-    preferenceLoaded = false; preferenceBlocked = false; consentVersion = '';
-    input('release-email-enabled').checked = false; preferenceControls();
-    preferenceMessage('Loading your email preference…'); $('release-preferences-retry').hidden = true;
-    try {
-      const result = await preferenceRequest(session, { operation: 'get' });
-      if (epoch !== preferenceEpoch || activeSession?.access_token !== session.access_token) return;
-      applyPreference(result);
-      preferenceMessage(result.blocked ? 'Release emails are paused because of a delivery issue. Contact support@flowmastersuite.com if you want to receive them again.' : result.enabled ? 'You’re subscribed to release emails.' : 'You’re not subscribed to release emails.');
-    } catch (error) {
-      if (epoch !== preferenceEpoch || activeSession?.access_token !== session.access_token) return;
-      preferenceMessage(error instanceof Error ? error.message : 'Could not load your preference. Please try again.');
-      $('release-preferences-retry').hidden = false;
-    } finally { if (epoch === preferenceEpoch) preferenceControls(); }
-  }
-  function syncPreference(session: Session | null) {
-    const verified = !!session?.user.email_confirmed_at;
-    $('release-preferences').hidden = !verified;
-    const key = verified ? session!.access_token : '';
-    if (key === preferenceSessionKey) return;
-    preferenceSessionKey = key; ++preferenceEpoch;
-    preferenceLoaded = false; consentVersion = ''; input('release-email-enabled').checked = false; preferenceMessage('');
-    if (verified) void loadPreference(session!);
-  }
-  async function savePreference(enabled: boolean) {
-    const session = activeSession;
-    if (!session?.user.email_confirmed_at || (enabled && (!preferenceLoaded || preferenceBlocked))) return;
-    const epoch = ++preferenceEpoch; preferenceControls(true); preferenceMessage('Saving your email preference…');
-    try {
-      const result = await preferenceRequest(session, { operation: 'set', enabled, consentVersion: enabled ? consentVersion : 'release-updates-v1' });
-      if (epoch !== preferenceEpoch || activeSession?.access_token !== session.access_token) return;
-      applyPreference(result);
-      preferenceMessage(result.enabled ? 'You’re subscribed to release emails. You can unsubscribe here at any time.' : 'You’re unsubscribed from release emails. Account and security emails are unaffected.');
-    } catch (error) {
-      if (epoch !== preferenceEpoch || activeSession?.access_token !== session.access_token) return;
-      // A timeout may follow a committed change. Do not show the desired checkbox
-      // value as confirmed; require a fresh read before another opt-in attempt.
-      preferenceLoaded = false; input('release-email-enabled').checked = false;
-      preferenceMessage(error instanceof Error ? error.message : 'Your email preference could not be confirmed. Please try again.');
-      $('release-preferences-retry').hidden = false;
-    } finally { if (epoch === preferenceEpoch) preferenceControls(); }
-  }
-  $('release-preferences-form').addEventListener('submit', event => { event.preventDefault(); void savePreference(input('release-email-enabled').checked); });
-  $('release-preferences-unsubscribe').addEventListener('click', () => { void savePreference(false); });
-  $('release-preferences-retry').addEventListener('click', () => { if (activeSession) void loadPreference(activeSession); });
-  const callbackError = new URLSearchParams(location.hash.slice(1)).get('error');
-  if (callbackError) {
-    message(callbackError === 'access_denied' ? 'Google sign-in wasn’t completed. Try again or use email below.' : 'Sign-in could not be completed. Please try again.');
-    history.replaceState(null, '', location.pathname + location.search);
-  }
-  function showSession(session: Session | null, reset = false) {
-    activeSession = session;
-    syncPreference(session);
-    const signedIn = !!session;
-    if (!signedIn) settingPassword = false;
-    const passwordScreen = reset || (signedIn && settingPassword);
-    // This only chooses guidance; account permissions remain server-side.
-    const googleAccount = session?.user.identities?.some(identity => identity.provider === 'google');
-    $('account-form').hidden = signedIn;
-    $('account-options').hidden = signedIn;
-    $('account-google-options').hidden = signedIn;
-    $('password-form').hidden = !passwordScreen;
-    $('password-cancel').hidden = !settingPassword;
-    $('account-signed-in').hidden = !signedIn || passwordScreen;
-    $('account-set-password').hidden = !googleAccount;
-    $('account-ready').textContent = googleAccount
-      ? 'You’re signed in with Google. The desktop app and admin panel currently use a Flowmaster password. Set one here for this same account, or use your existing Flowmaster password. Never enter your Google password into Flowmaster.'
-      : 'Your account is ready. Open Flowmaster and sign in with the same email and password.';
-    $('account-title').textContent = passwordScreen ? 'Set a Flowmaster password' : signedIn ? 'You’re signed in' : signup ? 'Create a free account' : 'Sign in';
-  }
-  db.auth.onAuthStateChange((event, session) => { showSession(session, !!session && (event === 'PASSWORD_RECOVERY' || recovery)); });
-  db.auth.getSession().then(({ data, error }) => { if (error) message('Sign-in could not be completed. Please try again.'); else showSession(data.session, !!data.session && recovery); });
-  async function googleAvailable() {
-    const response = await fetch(`${config.url}/auth/v1/settings`, { headers: { apikey: config.publishableKey }, signal: AbortSignal.timeout(8000) });
-    if (!response.ok) throw new Error('Settings unavailable');
-    return (await response.json()).external?.google === true;
-  }
-  async function checkGoogle() {
-    try {
-      const enabled = await googleAvailable();
-      ($('account-google') as HTMLButtonElement).disabled = !enabled;
-      $('account-google-status').textContent = enabled ? 'For new and existing accounts.' : 'Google sign-in is being connected. You can use email below for now.';
-    } catch {
-      $('account-google-status').textContent = 'Google sign-in is unavailable right now. Refresh to retry, or use email below.';
-    }
-  }
-  void checkGoogle();
-  $('account-google').addEventListener('click', async () => {
-    const button = $('account-google') as HTMLButtonElement;
-    button.disabled = true; message('Opening Google…');
-    try {
-      if (!await googleAvailable()) throw new Error('Google unavailable');
-      const { error } = await db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: 'https://flowmaster.live/account', queryParams: { prompt: 'select_account' } } });
-      if (error) throw error;
-    } catch {
-      message('Google sign-in could not start. Please try again or use email below.');
-      await checkGoogle();
-    }
-  });
-  window.addEventListener('pageshow', event => { if (event.persisted) { message(''); void checkGoogle(); } });
-  $('account-set-password').addEventListener('click', () => { settingPassword = true; message('Choose a separate password for Flowmaster. Your Google sign-in will still work.'); showSession(activeSession); input('new-password').focus(); });
-  $('password-cancel').addEventListener('click', () => { settingPassword = false; input('new-password').value = ''; input('confirm-password').value = ''; message(''); showSession(activeSession); });
-  $('account-switch').addEventListener('click', () => {
-    signup = !signup;
-    $('account-title').textContent = signup ? 'Create a free account' : 'Sign in';
-    $('account-submit').textContent = signup ? 'Create account' : 'Sign in';
-    $('account-switch').textContent = signup ? 'Already have an account? Sign in' : 'Create a free account';
-    input('account-password').autocomplete = signup ? 'new-password' : 'current-password';
-    message('');
-  });
-  $('account-form').addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const button = $('account-submit') as HTMLButtonElement; button.disabled = true; message('');
-    try {
-      const credentials = { email: input('account-email').value.trim(), password: input('account-password').value };
-      const { error } = signup ? await db.auth.signUp({ ...credentials, options: { emailRedirectTo: 'https://flowmaster.live/account' } }) : await db.auth.signInWithPassword(credentials);
-      if (error) throw error;
-      input('account-password').value = '';
-      if (signup) message('Check your email to confirm your account, then sign in to Flowmaster.');
-    } catch (error) { message(error instanceof Error ? error.message : 'Could not complete your request. Please retry.'); }
-    finally { button.disabled = false; }
-  });
-  $('account-recover').addEventListener('click', async () => {
-    const email = input('account-email').value.trim();
-    if (!email || !input('account-email').checkValidity()) { message('Enter your email address first.'); return; }
-    const button = $('account-recover') as HTMLButtonElement; button.disabled = true;
-    try {
-      const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo: 'https://flowmaster.live/account' });
-      message(error ? error.message : 'If this account exists, you’ll receive a password-reset email.');
-    } catch { message('Could not send the reset email. Check your connection and retry.'); }
-    finally { button.disabled = false; }
-  });
-  $('password-form').addEventListener('submit', async (event) => {
-    event.preventDefault();
-    if (input('new-password').value !== input('confirm-password').value) { message('Passwords do not match.'); return; }
-    const button = $('password-form').querySelector('button')!; button.disabled = true;
-    try {
-      const { error } = await db.auth.updateUser({ password: input('new-password').value });
-      if (error) throw error;
-      input('new-password').value = ''; input('confirm-password').value = '';
-      recovery = false; settingPassword = false;
-      const { error: signoutError } = await db.auth.signOut();
-      if (signoutError) { showSession(activeSession); message('Password saved. You’re still signed in to this browser.'); }
-      else { showSession(null); message('Password saved. Sign in to Flowmaster with your email and this password.'); }
-    } catch (error) { message(error instanceof Error ? error.message : 'Could not change your password.'); }
-    finally { button.disabled = false; }
-  });
-  $('account-signout').addEventListener('click', async () => { const { error } = await db.auth.signOut(); if (error) message(error.message); else { recovery = false; message(''); showSession(null); } });
+  void start();
 </script>
 <style>
   /* Look only. Every selector here targets markup the script already uses;
@@ -290,35 +166,11 @@ import service from '../data/supabase.json';
   .account-card button { font-family: var(--font-body); cursor: pointer; }
   .account-card button:disabled { opacity: 0.45; cursor: not-allowed; }
 
-  .account-card label {
-    display: block;
-    margin: 1.15rem 0 0.45rem;
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    font-weight: 500;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
-    color: var(--ink-2);
-  }
-  .account-card input {
-    width: 100%;
-    min-height: 3rem;
-    padding: 0.7rem 0.85rem;
-    border: 1px solid var(--rule-strong);
-    border-radius: 6px;
-    background: #0b0b0b;
-    font-family: var(--font-body);
-    font-size: 1rem;
-    color: var(--ink);
-    transition: border-color 0.18s ease;
-  }
-  .account-card input:hover { border-color: var(--ink-3); }
-  .account-card input:focus-visible { border-color: var(--ink); outline: 2px solid var(--yellow); outline-offset: 2px; }
   .account-card button:focus-visible,
   .account-card a:focus-visible { outline: 2px solid var(--yellow); outline-offset: 3px; }
 
-  /* The one red action on the page: submit the visible form. */
-  .account-card button[type=submit] {
+  /* The one red action on the page. */
+  .account-card .primary-action {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -334,14 +186,14 @@ import service from '../data/supabase.json';
     line-height: 1.1;
     transition: background-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
   }
-  .account-card button[type=submit]:not(:disabled):hover {
+  .account-card .primary-action:not(:disabled):hover {
     background: var(--color-brand-red-bright);
     transform: translateY(-1px);
     box-shadow: 0 10px 28px -10px rgba(244, 63, 67, 0.7);
   }
 
   /* Secondary actions read as links. */
-  .account-card button[type=button] {
+  .account-card button:not(.primary-action) {
     display: inline-flex;
     align-items: center;
     min-height: 2.75rem;
@@ -356,47 +208,9 @@ import service from '../data/supabase.json';
     text-underline-offset: 0.28em;
     transition: text-decoration-color 0.18s ease;
   }
-  .account-card button[type=button]:not(:disabled):hover { text-decoration-color: var(--yellow); }
-  #account-options { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1.5rem; margin-top: 0.5rem; }
-  #password-cancel { display: flex; }
-
-  /* ---------- Google ---------- */
-  .account-card #account-google {
-    display: flex;
-    justify-content: center;
-    gap: 0.75rem;
-    width: 100%;
-    min-height: 3.25rem;
-    margin: 0;
-    padding: 0.75rem 1.1rem;
-    border: 1px solid #f2f0ea;
-    border-radius: 6px;
-    background: #f2f0ea;
-    color: #1a1a1a;
-    font-size: 1rem;
-    font-weight: 650;
-    text-align: center;
-    text-decoration: none;
-    transition: background-color 0.18s ease;
-  }
-  .account-card #account-google:not(:disabled):hover { background: #ffffff; }
-  .account-card #account-google svg { flex-shrink: 0; }
-  #account-google-status { margin-top: 0.65rem; font-size: 0.86rem; line-height: 1.5; color: var(--ink-3); }
-  .account-divider {
-    display: flex;
-    align-items: center;
-    gap: 0.85rem;
-    margin: 1.4rem 0 0.2rem;
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
-    color: var(--ink-3);
-  }
-  .account-divider::before, .account-divider::after { content: ''; height: 1px; flex: 1; background: var(--rule); }
+  .account-card button:not(.primary-action):not(:disabled):hover { text-decoration-color: var(--yellow); }
 
   /* ---------- Signed in ---------- */
-  #account-ready { font-size: 1.02rem; line-height: 1.6; color: var(--ink); }
   #account-signed-in > a {
     display: inline-flex;
     align-items: center;
@@ -409,54 +223,8 @@ import service from '../data/supabase.json';
     transition: border-color 0.18s ease;
   }
   #account-signed-in > a:hover { border-color: var(--yellow); }
-  #account-set-password, #account-signout { display: flex; }
+  #account-signout { display: flex; }
   #account-signout { width: 100%; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
-
-  /* ---------- Release emails ---------- */
-  .release-preferences { margin-top: 1.75rem; padding-top: 1.5rem; border-top: 1px solid var(--rule); }
-  .release-preferences h3 { margin: 0 0 0.5rem; font-size: 1.15rem; font-weight: 650; }
-  .release-preferences p { font-size: 0.92rem; line-height: 1.55; color: var(--ink-2); }
-  .account-card label.release-preferences-choice {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.75rem;
-    margin: 1.1rem 0 0;
-    font-family: var(--font-body);
-    font-size: 0.95rem;
-    font-weight: 400;
-    line-height: 1.55;
-    letter-spacing: 0;
-    text-transform: none;
-    color: var(--ink);
-  }
-  .account-card #release-email-enabled {
-    width: 1.15rem;
-    min-height: 0;
-    height: 1.15rem;
-    flex: 0 0 1.15rem;
-    margin-top: 0.2rem;
-    padding: 0;
-    accent-color: var(--ink);
-  }
-  /* Saving a preference is not the page's main action, so it is not red. */
-  .account-card #release-preferences-save {
-    min-height: 3rem;
-    margin-top: 1.1rem;
-    border: 1px solid var(--rule-strong);
-    background: transparent;
-    color: var(--ink);
-    font-size: 1rem;
-    box-shadow: none;
-  }
-  .account-card #release-preferences-save:not(:disabled):hover {
-    border-color: var(--ink);
-    background: rgba(242, 240, 234, 0.05);
-    transform: none;
-    box-shadow: none;
-  }
-  .account-card #release-preferences-unsubscribe,
-  .account-card #release-preferences-retry { display: flex; margin-top: 0.3rem; font-size: 0.92rem; }
-  #release-preferences-message:not(:empty) { margin-top: 0.75rem; }
 
   /* ---------- Note ---------- */
   .account-note { margin-top: 1.75rem; padding-top: 1.1rem; border-top: 1px solid var(--rule); font-size: 0.86rem; line-height: 1.6; color: var(--ink-3); }
@@ -468,4 +236,7 @@ import service from '../data/supabase.json';
     text-underline-offset: 0.28em;
   }
   .account-note a:hover { color: var(--ink); text-decoration-color: var(--yellow); }
+  .account-identity { margin-top: 1rem; font-size: .95rem; }
+  .account-identity dt { color: var(--ink-3); margin-top: .65rem; }
+  .account-identity dd { margin: .2rem 0 0; overflow-wrap: anywhere; user-select: text; }
 </style>

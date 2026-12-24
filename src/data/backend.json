@@ -1,0 +1,8 @@
+{
+  "apiUrl": "https://api.flowmaster.live",
+  "publishableKey": "PLACEHOLDER_FM_PUBLISHABLE_KEY",
+  "workosClientId": "PLACEHOLDER_WORKOS_CLIENT_ID",
+  "workosAuthDomain": "PLACEHOLDER_WORKOS_AUTH_DOMAIN",
+  "stripePortalLoginUrl": "PLACEHOLDER_STRIPE_PORTAL_LOGIN_URL",
+  "emailReady": true
+}

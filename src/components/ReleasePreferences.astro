@@ -1,0 +1,154 @@
+        <release-preferences id="release-preferences" class="release-preferences" role="region" aria-labelledby="release-preferences-title" hidden>
+          <h3 id="release-preferences-title">Release emails</h3>
+          <p>Occasional news when Flowmaster has something new. This is optional and separate from account and security emails.</p>
+          <form id="release-preferences-form">
+            <label class="release-preferences-choice" for="release-email-enabled"><input id="release-email-enabled" type="checkbox" disabled /><span id="release-consent-text">Email me Flowmaster release announcements and product updates. I can unsubscribe at any time.</span></label>
+            <button id="release-preferences-save" type="submit" disabled>Save email preference</button>
+          </form>
+          <button id="release-preferences-unsubscribe" type="button">Unsubscribe from release emails</button>
+          <button id="release-preferences-retry" type="button" hidden>Try loading preferences again</button>
+          <p id="release-preferences-message" role="status" aria-live="polite"></p>
+        </release-preferences>
+
+<script>
+  import type { AccountClient, Preference } from '../lib/account';
+  class ReleasePreferences extends HTMLElement {
+    private client: AccountClient | null = null;
+    private epoch = 0;
+    private loaded = false;
+    private blocked = false;
+    private consentVersion = '';
+    private $ = (id: string) => this.querySelector<HTMLElement>(`#${id}`)!;
+    private checkbox = () => this.querySelector<HTMLInputElement>('#release-email-enabled')!;
+    private message = (text: string) => { this.$('release-preferences-message').textContent = text; };
+    private controls(busy = false) {
+      this.checkbox().disabled = busy || !this.loaded || this.blocked;
+      (this.$('release-preferences-save') as HTMLButtonElement).disabled = busy || !this.loaded || this.blocked;
+      (this.$('release-preferences-unsubscribe') as HTMLButtonElement).disabled = busy;
+    }
+    connectedCallback() {
+      this.$('release-preferences-form').addEventListener('submit', event => { event.preventDefault(); void this.save(this.checkbox().checked); });
+      this.$('release-preferences-unsubscribe').addEventListener('click', () => { void this.save(false); });
+      this.$('release-preferences-retry').addEventListener('click', () => { void this.load(); });
+    }
+    setClient(client: AccountClient | null) {
+      ++this.epoch; this.client = client; this.hidden = !client;
+      this.loaded = false; this.blocked = false; this.consentVersion = '';
+      this.checkbox().checked = false; this.message(''); this.controls();
+      if (client) void this.load();
+    }
+    private apply(result: Preference) {
+      this.loaded = true; this.blocked = result.blocked; this.consentVersion = result.consentVersion;
+      this.checkbox().checked = result.enabled;
+      this.$('release-consent-text').textContent = result.consentText;
+      this.$('release-preferences-retry').hidden = true;
+    }
+    private async load() {
+      const client = this.client;
+      if (!client) return;
+      const epoch = ++this.epoch;
+      this.loaded = false; this.blocked = false; this.consentVersion = '';
+      this.checkbox().checked = false; this.controls();
+      this.message('Loading your email preference…'); this.$('release-preferences-retry').hidden = true;
+      try {
+        const { preferenceRequest } = await import('../lib/account');
+        if (epoch !== this.epoch) return;
+        const result = await preferenceRequest(client, { operation: 'get' });
+        if (epoch !== this.epoch) return;
+        this.apply(result);
+        this.message(result.blocked ? 'Release emails are paused because of a delivery issue. Contact support@flowmastersuite.com if you want to receive them again.' : result.enabled ? 'You’re subscribed to release emails.' : 'You’re not subscribed to release emails.');
+      } catch (error) {
+        if (epoch !== this.epoch) return;
+        this.message(error instanceof Error ? error.message : 'Could not load your preference. Please try again.');
+        this.$('release-preferences-retry').hidden = false;
+      } finally { if (epoch === this.epoch) this.controls(); }
+    }
+    private async save(enabled: boolean) {
+      const client = this.client;
+      if (!client || (enabled && (!this.loaded || this.blocked))) return;
+      const epoch = ++this.epoch;
+      this.controls(true); this.message('Saving your email preference…');
+      const consent = this.loaded ? { consentVersion: this.consentVersion } : {};
+      try {
+        const { preferenceRequest } = await import('../lib/account');
+        if (epoch !== this.epoch) return;
+        const result = await preferenceRequest(client, { operation: 'set', enabled, ...consent });
+        if (epoch !== this.epoch) return;
+        this.apply(result);
+        this.message(result.enabled ? 'You’re subscribed to release emails. You can unsubscribe here at any time.' : 'You’re unsubscribed from release emails. Account and security emails are unaffected.');
+      } catch (error) {
+        if (epoch !== this.epoch) return;
+        // A timed-out write may have committed; require a read before opting in again.
+        this.loaded = false; this.checkbox().checked = false;
+        this.message(error instanceof Error ? error.message : 'Your email preference could not be confirmed. Please try again.');
+        this.$('release-preferences-retry').hidden = false;
+      } finally { if (epoch === this.epoch) this.controls(); }
+    }
+  }
+  customElements.define('release-preferences', ReleasePreferences);
+</script>
+<style>
+  /* ---------- Release emails ---------- */
+  .release-preferences { margin-top: 1.75rem; padding-top: 1.5rem; border-top: 1px solid var(--rule, #34393f); }
+  .release-preferences h3 { margin: 0 0 0.5rem; font-size: 1.15rem; font-weight: 650; }
+  .release-preferences p { font-size: 0.92rem; line-height: 1.55; color: var(--ink-2, #c5c9ce); }
+  .release-preferences-choice {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    margin: 1.1rem 0 0;
+    font-family: var(--font-body, inherit);
+    font-size: 0.95rem;
+    font-weight: 400;
+    line-height: 1.55;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--ink, #f1f2f3);
+  }
+  #release-email-enabled {
+    width: 1.15rem;
+    min-height: 0;
+    height: 1.15rem;
+    flex: 0 0 1.15rem;
+    margin-top: 0.2rem;
+    padding: 0;
+    accent-color: var(--ink, #a6ffba);
+  }
+  /* Saving a preference is not the page's main action, so it is not red. */
+  #release-preferences-save {
+    min-height: 3rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: .75rem 1.35rem;
+    border-radius: 6px;
+    margin-top: 1.1rem;
+    border: 1px solid var(--rule-strong, #34393f);
+    background: transparent;
+    color: var(--ink, #f1f2f3);
+    font-size: 1rem;
+    box-shadow: none;
+  }
+  #release-preferences-save:not(:disabled):hover {
+    border-color: var(--ink, #f1f2f3);
+    background: rgba(242, 240, 234, 0.05);
+    transform: none;
+    box-shadow: none;
+  }
+  #release-preferences-unsubscribe,
+  #release-preferences-retry { display: flex; margin-top: 0.3rem; font-size: 0.92rem; }
+  #release-preferences-message:not(:empty) { margin-top: 0.75rem; }
+
+  release-preferences { display: block; min-width: 0; }
+  [hidden] { display: none !important; }
+  button { font: inherit; cursor: pointer; }
+  button[type=button] {
+    align-items: center; min-height: 2.75rem; padding: 0; border: 0;
+    background: transparent; color: var(--ink, #f1f2f3); text-align: left;
+    text-decoration: underline; text-underline-offset: .28em;
+    text-decoration-color: var(--rule-strong, #858c94);
+  }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--yellow, #a6ffba); outline-offset: 3px; }
+</style>
