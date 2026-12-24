@@ -1,6 +1,6 @@
 # FlowMaster Website
 
-Public marketing and distribution site for [FlowMaster](https://flowmaster.live) — an OBS recording automation tool built by Alenzie. Handles feature showcase, tiered license purchasing, beta invite validation, scout ambassador signups, and live stats.
+Public marketing and distribution site for [FlowMaster](https://flowmaster.live) — an OBS recording automation tool built by Alenzie. Handles feature showcase, account and release email preferences, beta invite validation, scout ambassador signups, and static Premium return pages.
 
 Built with **Astro 5** + **Tailwind CSS v4**, deployed to **GitHub Pages** via GitHub Actions.
 
@@ -12,8 +12,8 @@ Built with **Astro 5** + **Tailwind CSS v4**, deployed to **GitHub Pages** via G
 |---|---|
 | Framework | Astro 5 (static site generation) |
 | Styling | Tailwind CSS v4 |
-| Backend / DB | Supabase Edge Functions (lives in separate repo) |
-| Payments | Stripe (via Supabase edge function) |
+| Backend / DB | fm-api on Railway (server code in `flowmastersuite`) |
+| Payments | Stripe portal sign-in link; static Premium return pages |
 | Deployment | GitHub Pages |
 | CI/CD | GitHub Actions (`.github/workflows/deploy.yml`) |
 
@@ -24,15 +24,15 @@ Built with **Astro 5** + **Tailwind CSS v4**, deployed to **GitHub Pages** via G
 This repo is the **frontend only**. The backend lives separately:
 
 - **`flowmaster-site`** (this repo) — Astro marketing site
-- **`flowmastersuite`** — Supabase Edge Functions (Deno/TypeScript) + React 19 admin UI
+- **`flowmastersuite`** — fm-api online service + React 19 admin UI
 
-If you're making changes that touch API calls (pricing, checkout, stats), you likely need both repos.
+If you're making changes that touch API calls (accounts, preferences, invites), you likely need both repos.
 
 ---
 
 ## Account sign in
 
-The account page supports email signup/login and Google sign-in once its provider is configured. See [Google sign-in setup and verification](docs/GOOGLE_SIGN_IN.md) for the Cloud project, callback addresses, desktop password compatibility, and remaining live setup.
+The account and email preferences pages use WorkOS AuthKit sign-in through `src/lib/account.ts`. Passwords are handled by the sign-in provider. API settings are public values in `src/data/backend.json`; `PLACEHOLDER_` strings keep unavailable services disabled until live values are set. The earlier setup is preserved in [Google sign-in history](docs/GOOGLE_SIGN_IN.md).
 
 ## Getting Started
 
@@ -47,8 +47,7 @@ The account page supports email signup/login and Google sign-in once its provide
 # Install dependencies
 npm install
 
-# Copy the example env file and fill in your values
-cp .env.example .env
+# Set public API and sign-in values in src/data/backend.json when available
 
 # Start the local dev server at http://localhost:4321
 npm run dev
@@ -67,12 +66,7 @@ npm run dev
 
 ## Environment Variables
 
-See `.env.example` for all required variables. You need:
-
-- **Stripe publishable key** — get from [dashboard.stripe.com](https://dashboard.stripe.com) under API keys (use the test key for local dev)
-- **Supabase URL + anon key** — get from the Supabase project dashboard under Project Settings → API
-
-> For production deployments, these must be set as **GitHub Actions secrets** in the repo settings so the build step can access them. See [GitHub docs on secrets](https://docs.github.com/en/actions/security-guides/using-secrets-in-github-actions).
+The API and sign-in code reads public configuration from `src/data/backend.json`, through `src/lib/backend.ts`. It holds the API origin, publishable key, WorkOS client ID and auth domain, Stripe portal login URL and email readiness. Missing live values stay as `PLACEHOLDER_` strings. These values are public build inputs, not secrets; the account integration does not read `.env`.
 
 ---
 
@@ -98,7 +92,7 @@ flowmaster-site/
 │   │   ├── pricing.astro       # Tiered license pricing
 │   │   ├── future.astro        # Product roadmap
 │   │   ├── download.astro      # Download page (Windows + coming soon)
-│   │   ├── purchase-success.astro  # Post-checkout license key display
+│   │   ├── purchase-success.astro  # Purchase availability notice
 │   │   ├── 404.astro           # Custom 404
 │   │   ├── invite/             # /invite — beta invite validation
 │   │   ├── scout/              # /scout — ambassador signup flow
@@ -108,8 +102,8 @@ flowmaster-site/
 │   │   ├── Header.astro
 │   │   ├── Footer.astro
 │   │   ├── Button.astro
-│   │   ├── LiveStats.astro     # Real-time stats (polls Supabase every 60s)
-│   │   ├── TierSelector.astro  # Pricing carousel + Stripe checkout
+│   │   ├── LiveStats.astro     # Unused; optional public stats every 60s
+│   │   ├── TierSelector.astro  # Unused static pricing carousel
 │   │   ├── AnimatedLogo.astro  # Canvas-based logo animation
 │   │   ├── ThreeStepAnimation.astro
 │   │   ├── ConfettiBackground.astro
@@ -132,13 +126,18 @@ flowmaster-site/
 
 | Route | Purpose |
 |---|---|
-| `/` | Home — hero, live stats, how-it-works, features teaser, CTA |
+| `/` | Home — hero, how-it-works, features teaser, CTA |
 | `/about` | Company story and mission |
 | `/features` | Full feature breakdown with animations |
-| `/pricing` | Tiered license tiers (fetches live data from Supabase at build + client-side) |
+| `/pricing` | Static pricing information |
 | `/future` | Product roadmap — 4 phases |
 | `/download` | Platform download cards + attribution modal |
-| `/purchase-success` | Post-Stripe-checkout license key reveal with confetti |
+| `/purchase-success` | Purchase availability notice |
+| `/account` | WorkOS sign-in, account identity and release email preferences |
+| `/email-preferences` | Signed-in preferences or explicit token unsubscribe |
+| `/premium/success` | Static payment return instructions |
+| `/premium/cancel` | Static cancellation return notice |
+| `/premium/manage` | Stripe portal sign-in link when configured |
 | `/invite` | Beta invite key validation and download unlock |
 | `/scout` | Scout ambassador program signup flow |
 | `/docs` | Product documentation |
@@ -148,13 +147,18 @@ flowmaster-site/
 
 ## Backend / API Integration
 
-The site calls three **Supabase Edge Functions** (defined in `flowmastersuite`):
+The site calls **fm-api** at `https://api.flowmaster.live/functions/v1`; server code lives in `flowmastersuite`. Requests send the public `apikey`; signed-in account requests also send the WorkOS bearer token.
 
-| Function | When | What it does |
+| Route | When | Purpose |
 |---|---|---|
-| `get-tier-status` | Build time + every 30s client-side | Fetches tier pricing, availability, and claimed key counts |
-| `create-checkout-session` | On purchase CTA click | Creates a Stripe Checkout session, returns redirect URL |
-| `get-public-stats` | Every 60s client-side | Returns live download/user stats shown in the homepage counter |
+| `account-identity` | After sign-in or session restoration | GET reads identity; POST provisions after sign-in or a not-provisioned response |
+| `account-email-preferences` | Signed-in preference actions or explicit token unsubscribe | Read/save release preferences; token unsubscribe sends no bearer |
+| `validate-invite-link` | Invite page load with a code | Validate beta invite |
+| `get-public-stats` | Only in unused `LiveStats` component, every 60s when configured | Nullable public statistics |
+
+`LiveStats` and `TierSelector` are not rendered by any page. The static tier cards make no network calls. Premium return pages do not read query strings or call APIs; manage links to the configured Stripe portal without opening a new tab. They are noindex and do not infer account status.
+
+Run `node scripts/verify-website-pack.mjs` for two isolated builds and intercepted browser checks. Optional `PLAYWRIGHT_MODULE`, `CHROMIUM_PATH` and `OUT_DIR` select the browser and evidence location; no live service is contacted.
 
 ---
 

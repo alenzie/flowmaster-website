@@ -19,7 +19,7 @@ interface Props {
   currentTierId: number;
 }
 
-const { tiers, currentTierId } = Astro.props;
+const { tiers } = Astro.props;
 ---
 
 <section class="tier-selector-section section-padding relative overflow-hidden">
@@ -40,7 +40,7 @@ const { tiers, currentTierId } = Astro.props;
     </div>
 
     <!-- Detail Panel (shows selected tier info) -->
-    <div class="detail-panel mb-12" id="detail-panel">
+    <div class="detail-panel mb-12" id="detail-panel" role="status" aria-live="polite">
       <div class="detail-content" id="detail-content">
         <!-- Populated by JS based on selected tier -->
       </div>
@@ -121,37 +121,15 @@ const { tiers, currentTierId } = Astro.props;
       </button>
     </div>
 
-    <!-- CTA Button -->
-    <div class="text-center mt-10">
-      <button
-        class="btn-primary cta-button"
-        id="cta-button"
-        data-current-tier={currentTierId}
-      >
-        Get This Key — <span id="cta-price">$12</span>
-      </button>
-      <p class="text-gray-500 text-sm mt-3" id="cta-subtext">
-        Lifetime license • All future updates included
-      </p>
-    </div>
-
-    <!-- Cancel Toast (hidden by default) -->
-    <div class="cancel-toast" id="cancel-toast" aria-live="polite">
-      No worries — come back when you're ready
-    </div>
   </div>
 </section>
 
 <script>
-  const cards = document.querySelectorAll('.tier-card');
-  const carousel = document.getElementById('tier-carousel');
-  const detailContent = document.getElementById('detail-content');
-  const ctaButton = document.getElementById('cta-button');
-  const ctaPrice = document.getElementById('cta-price');
-  const ctaSubtext = document.getElementById('cta-subtext');
-  const navPrev = document.getElementById('nav-prev');
-  const navNext = document.getElementById('nav-next');
-  const cancelToast = document.getElementById('cancel-toast');
+  const cards = document.querySelectorAll<HTMLElement>('.tier-card');
+  const carousel = document.getElementById('tier-carousel')!;
+  const detailContent = document.getElementById('detail-content')!;
+  const navPrev = document.getElementById('nav-prev')!;
+  const navNext = document.getElementById('nav-next')!;
 
   let selectedIndex = 0;
   let currentTierIndex = 0;
@@ -163,102 +141,6 @@ const { tiers, currentTierId } = Astro.props;
       selectedIndex = index;
     }
   });
-
-  // Client-side refresh: fetch live tier data and update the UI
-  async function refreshTierData() {
-    try {
-      const response = await fetch(
-        'https://jwwbwozjvfiheunavbnk.supabase.co/functions/v1/get-tier-status',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'apikey': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp3d2J3b3pqdmZpaGV1bmF2Ym5rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY4MDA1ODAsImV4cCI6MjA4MjM3NjU4MH0.hJau-XnPeTLJ2Q6f-VMNHF4YS92EBDR7FmSKVa3cX10',
-          },
-        }
-      );
-      const data = await response.json();
-      if (!data.tiers) return;
-
-      const newCurrentId = data.currentTier?.id ?? null;
-
-      data.tiers.forEach((tier) => {
-        const card = document.querySelector(`.tier-card[data-tier-id="${tier.id}"]`);
-        if (!card) return;
-
-        const isCurrent = tier.id === newCurrentId;
-        const isSoldOut = tier.availableKeys <= 0;
-
-        // Update data attributes
-        card.dataset.claimed = tier.claimedKeys;
-        card.dataset.available = tier.availableKeys;
-        card.dataset.isCurrent = String(isCurrent);
-        card.dataset.isSoldOut = String(isSoldOut);
-
-        // Update CSS classes
-        card.classList.toggle('is-current', isCurrent);
-        card.classList.toggle('is-sold-out', isSoldOut);
-
-        // Update progress bar
-        const progressFill = card.querySelector('.progress-fill');
-        if (progressFill) {
-          progressFill.style.width = `${Math.min((tier.claimedKeys / tier.totalKeys) * 100, 100)}%`;
-        }
-
-        // Update count text
-        const countEl = card.querySelector('.tier-count');
-        if (countEl) {
-          countEl.textContent = `${tier.claimedKeys} / ${tier.totalKeys}`;
-        }
-
-        // Update NOW SELLING badge
-        const existingBadge = card.querySelector('.now-selling-badge');
-        if (isCurrent && !isSoldOut) {
-          if (!existingBadge) {
-            const badge = document.createElement('div');
-            badge.className = 'now-selling-badge';
-            badge.innerHTML = '<span class="now-selling-dot"></span> NOW SELLING';
-            card.insertBefore(badge, card.firstChild);
-          }
-        } else if (existingBadge) {
-          existingBadge.remove();
-        }
-
-        // Update CLAIMED badge
-        const cardInner = card.querySelector('.card-inner');
-        const existingClaimed = cardInner?.querySelector('.claimed-badge');
-        if (isSoldOut) {
-          if (!existingClaimed && cardInner) {
-            const badge = document.createElement('div');
-            badge.className = 'claimed-badge';
-            badge.innerHTML = '<span class="claimed-check">✓</span> CLAIMED';
-            cardInner.insertBefore(badge, cardInner.firstChild);
-          }
-        } else if (existingClaimed) {
-          existingClaimed.remove();
-        }
-      });
-
-      // Update currentTierIndex
-      let newCurrentIndex = currentTierIndex;
-      cards.forEach((card, index) => {
-        if (card.dataset.isCurrent === 'true') {
-          newCurrentIndex = index;
-        }
-      });
-      currentTierIndex = newCurrentIndex;
-
-      // Re-render selected tier to update detail panel + CTA
-      selectTier(selectedIndex);
-    } catch (err) {
-      // Silent fail — SSG data still displayed
-      console.warn('Tier refresh failed:', err);
-    }
-  }
-
-  // Refresh on page load and every 30 seconds
-  refreshTierData();
-  setInterval(refreshTierData, 30000);
 
   // Detail panel content templates
   const tierDetails = {
@@ -280,8 +162,8 @@ const { tiers, currentTierId } = Astro.props;
     }
   };
 
-  function updateDetailPanel(tier) {
-    const details = tierDetails[tier.name] || tierDetails.standard;
+  function updateDetailPanel(tier: DOMStringMap) {
+    const details = tierDetails[tier.name as keyof typeof tierDetails] || tierDetails.standard;
     const isSoldOut = tier.isSoldOut === 'true';
     const isCurrent = tier.isCurrent === 'true';
 
@@ -289,7 +171,7 @@ const { tiers, currentTierId } = Astro.props;
       <div class="detail-header">
         <div class="detail-price ${isSoldOut ? 'sold-out' : ''}">
           <span class="price-currency">$</span>
-          <span class="price-value">${parseInt(tier.price) / 100}</span>
+          <span class="price-value">${parseInt(tier.price ?? '0') / 100}</span>
           ${isSoldOut ? '<span class="claimed-detail-badge">✓ CLAIMED</span>' : ''}
         </div>
         <div class="detail-title-group">
@@ -313,7 +195,7 @@ const { tiers, currentTierId } = Astro.props;
     detailContent.classList.add('slide-in');
   }
 
-  function selectTier(index) {
+  function selectTier(index: number) {
     index = Math.max(0, Math.min(index, cards.length - 1));
 
     cards.forEach((card, i) => {
@@ -326,24 +208,6 @@ const { tiers, currentTierId } = Astro.props;
     const tier = card.dataset;
 
     updateDetailPanel(tier);
-
-    const price = parseInt(tier.price) / 100;
-    const isCurrent = tier.isCurrent === 'true';
-    const isSoldOut = tier.isSoldOut === 'true';
-
-    if (isSoldOut) {
-      ctaButton.disabled = true;
-      ctaButton.textContent = '✓ All Claimed';
-      ctaSubtext.textContent = 'This tier has been fully claimed';
-    } else if (!isCurrent) {
-      ctaButton.disabled = true;
-      ctaButton.innerHTML = `Coming Soon — <span>$${price}</span>`;
-      ctaSubtext.textContent = 'Available after current tier sells out';
-    } else {
-      ctaButton.disabled = false;
-      ctaButton.innerHTML = `Get This Key — <span>$${price}</span>`;
-      ctaSubtext.textContent = 'Lifetime license • All future updates included';
-    }
 
     const cardRect = card.getBoundingClientRect();
     const carouselRect = carousel.getBoundingClientRect();
@@ -368,42 +232,9 @@ const { tiers, currentTierId } = Astro.props;
     if (e.key === 'ArrowRight') selectTier(selectedIndex + 1);
   });
 
-  // CTA click - initiate checkout
-  ctaButton.addEventListener('click', async () => {
-    const tierId = parseInt(cards[currentTierIndex].dataset.tierId);
-
-    ctaButton.disabled = true;
-    ctaButton.innerHTML = '<span class="loading-spinner"></span> Processing...';
-
-    try {
-      const response = await fetch(
-        'https://jwwbwozjvfiheunavbnk.supabase.co/functions/v1/create-checkout-session',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'apikey': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp3d2J3b3pqdmZpaGV1bmF2Ym5rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY4MDA1ODAsImV4cCI6MjA4MjM3NjU4MH0.hJau-XnPeTLJ2Q6f-VMNHF4YS92EBDR7FmSKVa3cX10',
-          },
-          body: JSON.stringify({ tierId })
-        }
-      );
-
-      const { url, error } = await response.json();
-
-      if (error) throw new Error(error);
-      if (url) window.location.href = url;
-
-    } catch (err) {
-      console.error('Checkout error:', err);
-      ctaButton.innerHTML = 'Error - Try Again';
-      ctaButton.disabled = false;
-      setTimeout(() => selectTier(currentTierIndex), 2000);
-    }
-  });
-
   // Particle animation (40 particles, red + mint + white)
   function initParticles() {
-    const container = document.getElementById('particles');
+    const container = document.getElementById('particles')!;
     const colors = [
       'rgba(244, 63, 67, 0.4)',
       'rgba(244, 63, 67, 0.3)',
@@ -433,7 +264,7 @@ const { tiers, currentTierId } = Astro.props;
 
   // Pause animations when tab is hidden (performance)
   document.addEventListener('visibilitychange', () => {
-    const section = document.querySelector('.tier-selector-section');
+    const section = document.querySelector('.tier-selector-section')!;
     if (document.hidden) {
       section.classList.add('paused');
     } else {
@@ -441,14 +272,6 @@ const { tiers, currentTierId } = Astro.props;
     }
   });
 
-  // Handle cancel redirect toast
-  const params = new URLSearchParams(window.location.search);
-  if (params.get('canceled') === 'true') {
-    cancelToast.classList.add('show');
-    setTimeout(() => cancelToast.classList.remove('show'), 4000);
-    // Clean URL
-    window.history.replaceState({}, '', '/pricing');
-  }
 </script>
 
 <style>
@@ -935,60 +758,6 @@ const { tiers, currentTierId } = Astro.props;
 
   .carousel-nav.prev { left: 0; }
   .carousel-nav.next { right: 0; }
-
-  /* ===== CTA BUTTON ===== */
-  .cta-button {
-    font-size: 1.125rem;
-    padding: 1rem 2.5rem;
-    position: relative;
-    overflow: hidden;
-  }
-
-  .cta-button:disabled {
-    background: var(--color-gray-700);
-    cursor: not-allowed;
-  }
-
-  .cta-button:disabled:hover {
-    box-shadow: none;
-  }
-
-  .loading-spinner {
-    display: inline-block;
-    width: 16px;
-    height: 16px;
-    border: 2px solid rgba(255,255,255,0.3);
-    border-top-color: white;
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-  }
-
-  @keyframes spin {
-    to { transform: rotate(360deg); }
-  }
-
-  /* ===== CANCEL TOAST ===== */
-  .cancel-toast {
-    position: fixed;
-    bottom: 2rem;
-    left: 50%;
-    transform: translateX(-50%) translateY(100px);
-    background: var(--color-bg-secondary);
-    border: 1px solid var(--color-gray-700);
-    color: var(--color-gray-300);
-    padding: 0.75rem 1.5rem;
-    border-radius: 0.5rem;
-    font-size: 0.875rem;
-    opacity: 0;
-    transition: all 0.4s ease-out;
-    z-index: 50;
-    pointer-events: none;
-  }
-
-  .cancel-toast.show {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-  }
 
   /* ===== RESPONSIVE ===== */
   @media (max-width: 640px) {

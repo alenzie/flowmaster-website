@@ -96,7 +96,7 @@ import ConfettiBackground from '../../components/ConfettiBackground.astro';
       <div id="error-state" class="state-container" style="display: none;">
         <div class="error-emoji">😕</div>
         <h1 class="headline">Oops! Something's not right</h1>
-        <p class="error-message" id="error-message"></p>
+        <p class="error-message" id="error-message" role="status" aria-live="polite"></p>
         <a href="https://www.flowmaster.live" class="btn-primary">Visit Flowmaster</a>
       </div>
     </div>
@@ -487,6 +487,7 @@ import ConfettiBackground from '../../components/ConfettiBackground.astro';
 </style>
 
 <script>
+  import { apiReady, config, functionUrl } from '../../lib/backend';
   // Get invite code from URL
   function getInviteCode(): string | null {
     const path = window.location.pathname;
@@ -503,6 +504,7 @@ import ConfettiBackground from '../../components/ConfettiBackground.astro';
 
   // Error messages based on error type
   const errorMessages: Record<string, string> = {
+    unavailable: 'Invite links aren’t available on this site yet. Please contact whoever shared this link with you.',
     not_found: "This invite link doesn't exist. It may have been typed incorrectly, or you might need to request a new one.",
     inactive: "This invite link has been deactivated. Please reach out to whoever shared it with you for a fresh link.",
     already_claimed: "This beta key has already been activated on another device. Each key can only be used once.",
@@ -511,10 +513,11 @@ import ConfettiBackground from '../../components/ConfettiBackground.astro';
 
   // Validate invite code with edge function
   async function validateInvite(code: string) {
-    const response = await fetch('https://zkmfjmzoqjcylvhxbwii.supabase.co/functions/v1/validate-invite-link', {
+    const response = await fetch(functionUrl('validate-invite-link'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        apikey: config.publishableKey,
       },
       body: JSON.stringify({ code })
     });
@@ -604,6 +607,7 @@ import ConfettiBackground from '../../components/ConfettiBackground.astro';
 
   // Main initialization
   async function init() {
+    if (!apiReady) { showError('unavailable'); return; }
     const code = getInviteCode();
 
     if (!code) {

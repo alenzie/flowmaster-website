@@ -1,3 +1,5 @@
+> Historical note: this describes the earlier Supabase setup. Sign-in now goes through WorkOS (`src/lib/account.ts`), and API settings live in `src/data/backend.json`.
+
 # Google sign in for Flowmaster
 
 Updated 2026-10-07. Owner approved Google signup/sign-in and created Google Cloud project `flowmaster-511000`.
