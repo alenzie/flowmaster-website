@@ -1,4 +1,6 @@
 ---
+interface Props { showTrialData?: boolean; }
+const { showTrialData = true } = Astro.props;
 
 const productLinks = [
   { href: '/download', label: 'Download' },
@@ -9,7 +11,7 @@ const productLinks = [
 ];
 
 const legalLinks = [
-  { href: '/data', label: 'Trial data' },
+  ...(showTrialData ? [{ href: '/data', label: 'Trial data' }] : []),
   { href: '/privacy', label: 'Privacy Policy' },
   { href: '/terms', label: 'Terms of Service' },
 ];

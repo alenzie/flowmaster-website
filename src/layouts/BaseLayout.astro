@@ -9,6 +9,8 @@ interface Props {
   title: string;
   description?: string;
   showNav?: boolean;
+  showTrialData?: boolean;
+  noindex?: boolean;
   ogImage?: string;
 }
 
@@ -16,6 +18,8 @@ const {
   title,
   description = "Flowmaster works alongside OBS Studio on Windows. Press F9 to mark a moment while you record, then cut the marked moments out as clips or a reel. Skip the rough cut.",
   showNav = true,
+  showTrialData = true,
+  noindex = false,
   ogImage = "/og-image.png"
 } = Astro.props;
 
@@ -32,6 +36,7 @@ const canonicalUrl = new URL(Astro.url.pathname, siteUrl).href;
     <meta name="description" content={description} />
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <link rel="canonical" href={canonicalUrl} />
+    {noindex && <meta name="robots" content="noindex,nofollow" />}
     <meta name="theme-color" content="#101010" />
     <link rel="preload" as="font" type="font/woff2" href={displayFont} crossorigin />
 
@@ -59,7 +64,7 @@ const canonicalUrl = new URL(Astro.url.pathname, siteUrl).href;
       <slot />
     </main>
 
-    <Footer />
+    <Footer showTrialData={showTrialData} />
 
     <script is:inline>
       (() => {
