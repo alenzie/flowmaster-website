@@ -2,11 +2,13 @@ import { createClient, LoginRequiredError } from '@workos-inc/authkit-js';
 import { config, functionUrl } from './backend';
 
 export type AccountClient = Awaited<ReturnType<typeof createClient>>;
-export async function openClient() {
+/** `onExpired` runs when the sign-in provider ends a session that was open on this page. */
+export async function openClient(onExpired?: () => void) {
   let freshSignIn = false;
   const client = await createClient(config.workosClientId, {
     redirectUri: 'https://flowmaster.live/account', apiHostname: config.workosAuthDomain, devMode: false,
     onRedirectCallback: () => { freshSignIn = true; },
+    onRefreshFailure: () => onExpired?.(),
   });
   return { client, freshSignIn };
 }
@@ -58,6 +60,10 @@ export async function readIdentity(client: AccountClient, freshSignIn = false, f
 }
 export interface Preference { enabled: boolean; blocked: boolean; consentVersion: string; consentText: string }
 export type PreferenceOperation = { operation: 'get' } | { operation: 'set'; enabled: boolean; consentVersion?: string };
+export class SignedOutError extends Error {
+  name = 'SignedOutError';
+  constructor() { super('Your sign-in has expired. Sign in again to manage release emails.'); }
+}
 export async function preferenceRequest(client: AccountClient, payload: PreferenceOperation): Promise<Preference> {
   const failure = 'Your email preference could not be confirmed. Please try again.';
   let response: Response;
@@ -67,9 +73,10 @@ export async function preferenceRequest(client: AccountClient, payload: Preferen
       body: JSON.stringify(payload), signal: AbortSignal.timeout(12000),
     });
   } catch (error) {
-    throw new Error(isLoginRequired(error) ? 'Your sign-in has expired. Sign in again to manage release emails.' : failure);
+    throw isLoginRequired(error) ? new SignedOutError() : new Error(failure);
   }
-  if (!response.ok) throw new Error(response.status === 401 ? 'Your sign-in has expired. Sign in again to manage release emails.' : failure);
+  if (response.status === 401) throw new SignedOutError();
+  if (!response.ok) throw new Error(failure);
   let body: unknown;
   try { body = await response.json(); } catch { throw new Error(failure); }
   if (!isRecord(body) || typeof body.enabled !== 'boolean' || typeof body.blocked !== 'boolean'

@@ -74,12 +74,14 @@ import { config, signInReady } from '../lib/backend';
       buttons(false);
     }
     const { openClient, readIdentity } = await import('../lib/account');
+    const expired = () => { ++epoch; show({ status: 'signed_out' }, 'Your sign-in has expired. Please sign in again.'); };
+    preferences.addEventListener('sign-in-expired', expired);
     async function check(fresh = false, forceRefresh = false, first = false) {
       const current = ++epoch;
       retry.disabled = true;
       if (!client) {
         try {
-          const opened = await openClient();
+          const opened = await openClient(expired);
           if (current !== epoch) { opened.client.dispose(); return; }
           client = opened.client; fresh = opened.freshSignIn;
         } catch { if (current === epoch) show({ status: 'unavailable' }, callbackMessage); return; }

@@ -25,6 +25,8 @@
       this.checkbox().disabled = busy || !this.loaded || this.blocked;
       (this.$('release-preferences-save') as HTMLButtonElement).disabled = busy || !this.loaded || this.blocked;
       (this.$('release-preferences-unsubscribe') as HTMLButtonElement).disabled = busy;
+      // A read started during a save could show the old choice as the result.
+      (this.$('release-preferences-retry') as HTMLButtonElement).disabled = busy;
     }
     connectedCallback() {
       this.$('release-preferences-form').addEventListener('submit', event => { event.preventDefault(); void this.save(this.checkbox().checked); });
@@ -42,6 +44,9 @@
       this.checkbox().checked = result.enabled;
       this.$('release-consent-text').textContent = result.consentText;
       this.$('release-preferences-retry').hidden = true;
+    }
+    private reportExpiry(error: unknown) {
+      if (error instanceof Error && error.name === 'SignedOutError') this.dispatchEvent(new Event('sign-in-expired'));
     }
     private async load() {
       const client = this.client;
@@ -61,6 +66,7 @@
         if (epoch !== this.epoch) return;
         this.message(error instanceof Error ? error.message : 'Could not load your preference. Please try again.');
         this.$('release-preferences-retry').hidden = false;
+        this.reportExpiry(error);
       } finally { if (epoch === this.epoch) this.controls(); }
     }
     private async save(enabled: boolean) {
@@ -82,6 +88,7 @@
         this.loaded = false; this.checkbox().checked = false;
         this.message(error instanceof Error ? error.message : 'Your email preference could not be confirmed. Please try again.');
         this.$('release-preferences-retry').hidden = false;
+        this.reportExpiry(error);
       } finally { if (epoch === this.epoch) this.controls(); }
     }
   }

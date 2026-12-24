@@ -17,7 +17,7 @@ const uuid = '12345678-1234-1234-1234-123456789abc';
 const portal = 'https://billing.stripe.com/p/login/test_fixture';
 const config = JSON.parse(await readFile('src/data/backend.json', 'utf8'));
 const fixture = { ...config, publishableKey: 'test_publishable_key', workosClientId: 'client_test', workosAuthDomain: 'auth.flowmaster.live', stripePortalLoginUrl: portal };
-const token = `${Buffer.from('{"alg":"none"}').toString('base64url')}.${Buffer.from(JSON.stringify({ sid: 'session_test', iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url')}.fixture`;
+const tokenFor = seconds => `${Buffer.from('{"alg":"none"}').toString('base64url')}.${Buffer.from(JSON.stringify({ sid: 'session_test', iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + seconds })).toString('base64url')}.fixture`;
 const identity = { id: uuid, email: 'fixture@example.test', email_verified: true, expires_at: null };
 const preference = { enabled: false, blocked: false, consentVersion: 'release-updates-v1', consentText: 'Email me release announcements.' };
 const dirs = {};
@@ -79,6 +79,8 @@ async function scenario(name, mode, width, options, run) {
   context.setDefaultTimeout(10000);
   const page = await context.newPage();
   const requests = [];
+  const token = tokenFor(options.tokenSeconds || 3600);
+  let refreshes = 0;
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await context.exposeBinding('reportCspFailure', (_source, directive) => errors.push(`CSP: ${directive}`));
@@ -121,6 +123,7 @@ async function scenario(name, mode, width, options, run) {
         assert.equal(url.pathname, '/user_management/authenticate');
         assert.equal(entry.method, 'POST');
         assert.equal(entry.body.client_id, 'client_test');
+        if (entry.body.grant_type === 'refresh_token' && ++refreshes > 1 && options.endSession) return reply(400, { error: 'invalid_grant' });
         if (options.exchangeFail || (!options.session && entry.body.grant_type === 'refresh_token')) return reply(400, { error: 'invalid_grant' });
         options.session = true;
         await context.addCookies([{ name: 'workos-has-session', value: 'client_test', domain: '.flowmaster.live', path: '/', secure: true, sameSite: 'Lax' }]);
@@ -140,6 +143,11 @@ async function scenario(name, mode, width, options, run) {
           return reply(options.unsubscribeStatus || 200, options.unsubscribeStatus === 400 ? 'Invalid' : options.unsubscribeStatus === 503 ? 'Unavailable' : 'You’re unsubscribed from Flowmaster release emails.');
         }
         assert.equal(entry.headers.authorization, `Bearer ${token}`);
+        // The same rules as the server's account-email-preferences function.
+        assert.equal(entry.method, 'POST');
+        const { operation, enabled, consentVersion } = entry.body;
+        if (!['get', 'set'].includes(operation) || (operation === 'set' && (typeof enabled !== 'boolean' || (enabled && consentVersion !== preference.consentVersion)))) return reply(400, {});
+        if (operation === 'set' && options.delaySave) await options.delaySave();
         if (options.preferenceStatus) return reply(options.preferenceStatus, {});
         if (entry.body.operation === 'set') options.enabled = entry.body.enabled;
         return reply(200, { ...preference, enabled: options.enabled || false, blocked: options.blocked || false });
@@ -259,6 +267,12 @@ if (browser) {
           const options = { session: true, blocked: variant === 'blocked', preferenceStatus: variant === 'read failure' ? 503 : variant === '401' ? 401 : null };
           await test(`${route} preferences ${variant}`, options, async ({ go, page, text }) => {
             await go(route);
+            if (variant === '401' && route === '/account/') {
+              await text('#account-message', 'Your sign-in has expired');
+              assert.equal(await page.locator('#account-signin').isEnabled(), true);
+              assert.equal(await page.locator('#release-preferences').isVisible(), false);
+              return;
+            }
             if (variant === '401') { await text('#release-preferences-message', 'Your sign-in has expired'); return; }
             if (variant === 'read failure') {
               await text('#release-preferences-message', 'could not be confirmed');
@@ -276,6 +290,28 @@ if (browser) {
             await text('#release-preferences-message', 'You’re unsubscribed');
           });
         }
+      }
+      await test('session ended by the provider', { session: true, tokenSeconds: 13, endSession: true }, async ({ go, page, text }) => {
+        await go('/account/'); await text('#account-title', 'You’re signed in');
+        await text('#account-message', 'Your sign-in has expired');
+        assert.equal(await page.locator('#account-signin').isEnabled(), true);
+        assert.equal(await page.locator('#account-identity').isVisible(), false);
+      });
+      {
+        let release;
+        const saved = new Promise(resolve => { release = resolve; });
+        const options = { session: true, enabled: true, preferenceStatus: 503, delaySave: () => saved };
+        await test('no reload during a save', options, async ({ go, page, text }) => {
+          await go('/account/'); await text('#release-preferences-message', 'could not be confirmed');
+          options.preferenceStatus = null;
+          await page.locator('#release-preferences-unsubscribe').click();
+          await text('#release-preferences-message', 'Saving');
+          assert.equal(await page.locator('#release-preferences-retry').isDisabled(), true);
+          release();
+          await text('#release-preferences-message', 'You’re unsubscribed');
+          assert.equal(await page.locator('#release-email-enabled').isChecked(), false);
+        });
+        release();
       }
       for (const status of [200, 400, 503]) await test(`token unsubscribe ${status}`, { unsubscribeStatus: status }, async ({ go, page, requests, text }) => {
         await go(`/email-preferences/#token=${'a'.repeat(64)}`);
