@@ -25,9 +25,15 @@ async function files(dir) {
   const entries = await readdir(dir, { withFileTypes: true });
   return (await Promise.all(entries.map(entry => entry.isDirectory() ? files(path.join(dir, entry.name)) : path.join(dir, entry.name)))).flat();
 }
+const limit = (work, ms, label) => {
+  let timer;
+  return Promise.race([work, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${label}: over ${ms / 1000}s`)), ms); })])
+    .finally(() => clearTimeout(timer));
+};
 async function check(name, run) {
-  try { await run(); checks.push(name); }
-  catch (error) { failures.push({ name, error: error.message }); }
+  const started = Date.now();
+  try { await limit(run(), 60000, 'whole check'); checks.push(name); console.log(`pass ${Date.now() - started}ms ${name}`); }
+  catch (error) { failures.push({ name, error: error.message }); console.log(`FAIL ${Date.now() - started}ms ${name}: ${error.message}`); }
 }
 for (const mode of ['placeholders', 'fixture']) {
   dirs[mode] = await mkdtemp(path.join(tmpdir(), `website-pack-${mode}-`));
@@ -63,13 +69,14 @@ for (const mode of Object.keys(dirs)) {
 let browser;
 try {
   const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
-  browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
+  browser = await chromium.launch({ headless: true, args: ['--host-resolver-rules=MAP * ~NOTFOUND'], ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
 } catch (error) {
   failures.push({ name: 'browser checks unrun', error: error.message });
 }
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
-async function scenario(mode, width, options, run) {
+async function scenario(name, mode, width, options, run) {
   const context = await browser.newContext({ viewport: { width, height: 1000 }, serviceWorkers: 'block' });
+  context.setDefaultTimeout(10000);
   const page = await context.newPage();
   const requests = [];
   const errors = [];
@@ -93,7 +100,7 @@ async function scenario(mode, width, options, run) {
         let file = path.resolve(base, relative || 'index.html');
         if (!file.startsWith(`${base}/`)) { failures.push({ name: 'unsafe local path', error: url.href }); return route.abort(); }
         if (!path.extname(file)) {
-          if (!url.pathname.endsWith('/')) return route.fulfill({ status: 301, headers: { location: `${url.pathname}/${url.search}` } });
+          if (!url.pathname.endsWith('/')) throw new Error(`page address without its closing slash: ${url.pathname}`);
           file = path.join(file, 'index.html');
         }
         try { return await route.fulfill({ body: await readFile(file), contentType: mime[path.extname(file)] || 'application/octet-stream' }); }
@@ -115,6 +122,7 @@ async function scenario(mode, width, options, run) {
         assert.equal(entry.method, 'POST');
         assert.equal(entry.body.client_id, 'client_test');
         if (options.exchangeFail || (!options.session && entry.body.grant_type === 'refresh_token')) return reply(400, { error: 'invalid_grant' });
+        options.session = true;
         await context.addCookies([{ name: 'workos-has-session', value: 'client_test', domain: '.flowmaster.live', path: '/', secure: true, sameSite: 'Lax' }]);
         return reply(200, { access_token: token, refresh_token: 'fixture_refresh', authentication_method: 'Password', user: { id: 'user_fixture', email: identity.email, email_verified: true, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' } });
       }
@@ -144,23 +152,25 @@ async function scenario(mode, width, options, run) {
       await route.abort();
     }
   });
-  const go = async url => { await page.goto(`${site}${url}`); await page.waitForLoadState('networkidle'); };
+  // GitHub Pages redirects /account?x to /account/?x. Playwright cannot intercept a redirected request, so go there directly.
+  const go = async url => { await page.goto(`${site}${url.replace(/^([^?#]*[^/?#])(?=[?#]|$)/, '$1/')}`); await page.waitForLoadState('networkidle'); };
   const text = async (selector, value) => { await page.locator(selector).filter({ hasText: value }).waitFor(); };
+  const shot = suffix => page.screenshot({ path: path.join(out, `${mode}-${width}-${name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '')}${suffix}.png`), fullPage: true });
   try {
-    await run({ page, context, requests, go, text });
+    await run({ page, context, requests, go, text, shot });
     if (page.url().startsWith(site)) {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       assert.deepEqual(await page.evaluate(() => window.cspFailures), []);
       assert.equal(await page.evaluate(() => localStorage.length), 0);
-      await page.screenshot({ path: path.join(out, `${mode}-${width}-${checks.length}.png`), fullPage: true });
+      await shot('');
     }
     assert.deepEqual(errors, []);
-  } finally { await context.close(); }
+  } finally { await limit(context.close(), 10000, 'closing the page'); }
 }
 if (browser) {
   try {
     for (const width of [390, 1440]) {
-      const test = (name, options, run, mode = 'fixture') => check(`${mode} ${width}: ${name}`, () => scenario(mode, width, options, run));
+      const test = (name, options, run, mode = 'fixture') => check(`${mode} ${width}: ${name}`, () => scenario(name, mode, width, options, run));
       for (const signup of [false, true]) await test(signup ? 'sign up navigation' : 'sign in navigation', {}, async ({ page, go }) => {
         await go('/account');
         await page.waitForFunction(() => !document.querySelector('#account-signin').disabled);
@@ -196,12 +206,12 @@ if (browser) {
         await go('/account/'); await text('#account-message', expected);
         assert.deepEqual(requests.filter(r => r.url.pathname.endsWith('/account-identity')).map(r => r.method), methods);
       });
-      await test('unavailable retry', { session: true, identities: [[503, { error: 'unavailable' }]] }, async ({ go, page, text }) => {
-        await go('/account/'); await text('#account-title', 'Account unavailable');
+      await test('unavailable retry', { session: true, identities: [[503, { error: 'unavailable' }]] }, async ({ go, page, text, shot }) => {
+        await go('/account/'); await text('#account-title', 'Account unavailable'); await shot('-before');
         await page.locator('#account-retry').click(); await text('#account-identity-id', uuid);
       });
-      await test('unverified refresh', { session: true, identities: [[200, { ...identity, email_verified: false }]] }, async ({ go, page, text, requests }) => {
-        await go('/account/'); await text('#account-title', 'Verify your email');
+      await test('unverified refresh', { session: true, identities: [[200, { ...identity, email_verified: false }]] }, async ({ go, page, text, requests, shot }) => {
+        await go('/account/'); await text('#account-title', 'Verify your email'); await shot('-before');
         const before = requests.filter(r => r.url.origin === auth).length;
         await page.getByRole('button', { name: 'Check again' }).click(); await text('#account-identity-id', uuid);
         assert.equal(requests.filter(r => r.url.origin === auth).length, before + 1);
@@ -239,7 +249,7 @@ if (browser) {
           await page.waitForLoadState('networkidle');
           assert.equal(await page.locator('#account-identity').isVisible(), false);
           assert.equal(await page.locator('#release-preferences').isVisible(), false);
-          assert.equal(await page.locator('#account-title').innerText(), 'Sign in');
+          assert.equal(await page.locator('#account-title').textContent(), 'Sign in');
           assert.ok(requests.some(r => r.url.pathname.endsWith('/sessions/logout')));
         });
         release();
