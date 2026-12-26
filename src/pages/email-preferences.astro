@@ -1,6 +1,8 @@
 ---
-import service from '../data/supabase.json';
-const policy = `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src ${service.url}; base-uri 'none'; object-src 'none'; form-action 'none'`;
+import ReleasePreferences from '../components/ReleasePreferences.astro';
+import { config, isSet } from '../lib/backend';
+const authOrigin = isSet(config.workosAuthDomain) ? ` https://${config.workosAuthDomain}` : '';
+const policy = `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src ${new URL(config.apiUrl).origin}${authOrigin}; base-uri 'none'; object-src 'none'; form-action 'none'`;
 ---
 <!doctype html>
 <html lang="en">
@@ -19,41 +21,85 @@ const policy = `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-
       <section aria-labelledby="preference-title">
         <p class="eyebrow">EMAIL PREFERENCES</p>
         <h1 id="preference-title">Make room for what matters.</h1>
-        <p>Stop receiving Flowmaster release announcements and product updates. Your account stays active, and necessary account and security emails will continue.</p>
+        <p id="preference-intro">Stop receiving Flowmaster release announcements and product updates. Your account stays active, and necessary account and security emails will continue.</p>
         <button id="unsubscribe" type="button" hidden>Unsubscribe from release emails</button>
         <p id="unsubscribe-status" role="status" aria-live="polite">Checking your unsubscribe link…</p>
+        <ReleasePreferences />
         <noscript><p>Please enable JavaScript to use this link, or manage release emails from your Flowmaster account.</p></noscript>
         <a class="account-link" href="/account/">Manage preferences in your account →</a>
       </section>
       <footer><a href="/privacy/">Privacy Policy</a> · <a href="mailto:support@flowmastersuite.com">Contact support</a></footer>
     </main>
     <script>
-      import config from '../data/supabase.json';
-      let token = new URLSearchParams(location.hash.slice(1)).get('token') ?? '';
-      // The token stays in this page's memory only, never storage or navigation history.
+      import { config, apiReady, signInReady, functionUrl } from '../lib/backend';
+      import type { AccountClient } from '../lib/account';
+      const params = new URLSearchParams(location.hash.slice(1));
+      const hasToken = params.has('token');
+      let token = params.get('token') ?? '';
+      // Remove the token before any request; it stays only in this page’s memory.
       history.replaceState(null, '', location.pathname);
       const button = document.getElementById('unsubscribe') as HTMLButtonElement;
       const status = document.getElementById('unsubscribe-status')!;
       let busy = false;
-      if (/^[a-f0-9]{64}$/.test(token)) {
-        button.hidden = false;
-        status.textContent = 'No sign-in needed. Select unsubscribe to confirm your choice.';
+      if (hasToken) {
+        if (!/^[a-f0-9]{64}$/.test(token)) {
+          token = '';
+          status.textContent = 'This link is incomplete or invalid. Open the unsubscribe link from your release email again, or use your account preferences.';
+        } else if (!apiReady) {
+          status.textContent = 'Unsubscribing from this page isn’t available yet. Email support@flowmastersuite.com to stop release emails.';
+        } else {
+          button.hidden = false;
+          status.textContent = 'No sign-in needed. Select unsubscribe to confirm your choice.';
+        }
       } else {
-        token = '';
-        status.textContent = 'This link is incomplete or invalid. Open the unsubscribe link from your release email again, or use your account preferences.';
+        document.getElementById('preference-intro')!.textContent = 'Choose whether to receive Flowmaster release announcements and product updates. Necessary account and security emails will continue.';
+        if (!signInReady) {
+          status.textContent = 'Email preferences aren’t available on this page yet. For help, email ';
+          const support = document.createElement('a');
+          support.href = 'mailto:support@flowmastersuite.com'; support.textContent = 'support@flowmastersuite.com';
+          status.append(support, '.');
+        } else {
+          status.textContent = 'Checking your sign-in…';
+          void loadAccount();
+        }
+      }
+      async function loadAccount() {
+        try {
+          const { openClient, readIdentity } = await import('../lib/account');
+          const { client, freshSignIn } = await openClient();
+          const result = await readIdentity(client, freshSignIn);
+          if (result.status === 'ok' && result.verified) {
+            await customElements.whenDefined('release-preferences');
+            const preferences = document.getElementById('release-preferences') as HTMLElement & { setClient(client: AccountClient | null): void };
+            status.textContent = '';
+            preferences.setClient(client);
+          } else if (result.status === 'signed_out' || result.status === 'ok') {
+            status.textContent = 'Sign in to your Flowmaster account to manage release emails.';
+          } else {
+            status.textContent = 'We couldn’t reach the account service. Please try again.';
+          }
+        } catch {
+          status.textContent = 'We couldn’t reach the account service. Please try again.';
+        }
       }
       button.addEventListener('click', async () => {
-        if (busy || !token) return;
+        if (busy || !token || !apiReady) return;
         busy = true; button.disabled = true; status.textContent = 'Updating your email preference…';
         try {
-          const response = await fetch(`${config.url}/functions/v1/account-email-preferences?token=${token}`, {
+          const response = await fetch(`${functionUrl('account-email-preferences')}?token=${token}`, {
             method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: 'List-Unsubscribe=One-Click', signal: AbortSignal.timeout(12000),
+            headers: { apikey: config.publishableKey }, signal: AbortSignal.timeout(12000),
           });
-          if (!response.ok) throw new Error('Unsubscribe not confirmed');
-          token = ''; button.hidden = true;
-          status.textContent = 'You’re unsubscribed from Flowmaster release emails. Account and security emails are unaffected.';
+          if (response.status === 400) {
+            token = ''; button.hidden = true;
+            status.textContent = 'This link is invalid. Open the unsubscribe link from your release email again, or use your account preferences.';
+          } else if (response.status === 200) {
+            const answer = await response.text();
+            token = ''; button.hidden = true;
+            status.textContent = answer.trim() ? answer : 'You’re unsubscribed from Flowmaster release emails. Account and security emails are unaffected.';
+          } else {
+            throw new Error('Unsubscribe not confirmed');
+          }
         } catch {
           status.textContent = 'We couldn’t confirm your unsubscribe. Please try again, or use your account preferences.';
         } finally { busy = false; button.disabled = false; }
@@ -62,5 +108,5 @@ const policy = `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-
   </body>
 </html>
 <style>
-  :global(*){box-sizing:border-box} :global(body){margin:0;background:#101112;color:#f1f2f3;font-family:Arial,Helvetica,sans-serif} main{max-width:640px;margin:0 auto;padding:64px 24px}.brand{display:inline-block;margin-bottom:36px}.brand img{width:168px;height:auto;display:block}section{padding:32px;border:1px solid #34393f;border-radius:16px;background:#15181b}.eyebrow{font-size:11px;letter-spacing:.15em;color:#a6ffba;margin:0 0 16px}h1{font-size:clamp(30px,6vw,42px);line-height:1.1;letter-spacing:-.03em;margin:0 0 24px}p{font-size:15px;line-height:1.7;color:#c5c9ce}button{width:100%;padding:15px 18px;background:#a6ffba;border:0;border-radius:7px;color:#0a1710;font-size:15px;font-weight:650;cursor:pointer;margin-top:12px}button:disabled{opacity:.6;cursor:wait}button[hidden]{display:none}#unsubscribe-status{font-size:13px;margin:20px 0}a{color:#a6ffba}a:focus-visible,button:focus-visible{outline:2px solid #a6ffba;outline-offset:5px}.account-link{display:inline-block;font-size:13px;line-height:1.6;text-decoration:none;margin-top:6px}footer{color:#858c94;font-size:12px;margin:24px 0}footer a{color:#aeb5bd}@media(max-width:480px){main{padding:36px 20px}section{padding:24px}}
+  :global(*){box-sizing:border-box} :global(body){margin:0;background:#101112;color:#f1f2f3;font-family:Arial,Helvetica,sans-serif} main{max-width:640px;margin:0 auto;padding:64px 24px}.brand{display:inline-block;margin-bottom:36px}.brand img{width:168px;height:auto;display:block}section{min-width:0;overflow-wrap:anywhere;padding:32px;border:1px solid #34393f;border-radius:16px;background:#15181b}.eyebrow{font-size:11px;letter-spacing:.15em;color:#a6ffba;margin:0 0 16px}h1{font-size:clamp(30px,6vw,42px);line-height:1.1;letter-spacing:-.03em;margin:0 0 24px}p{font-size:15px;line-height:1.7;color:#c5c9ce}button{width:100%;padding:15px 18px;background:#a6ffba;border:0;border-radius:7px;color:#0a1710;font-size:15px;font-weight:650;cursor:pointer;margin-top:12px}button:disabled{opacity:.6;cursor:wait}:global([hidden]){display:none!important}#unsubscribe-status{font-size:13px;margin:20px 0}a{color:#a6ffba}a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #a6ffba;outline-offset:5px}:global(#unsubscribe-status a){color:#a6ffba}.account-link{display:inline-block;font-size:13px;line-height:1.6;text-decoration:none;margin-top:6px}footer{color:#858c94;font-size:12px;margin:24px 0}footer a{color:#aeb5bd}@media(max-width:480px){main{padding:36px 20px}section{min-width:0;overflow-wrap:anywhere;padding:24px}}
 </style>

@@ -1,0 +1,40 @@
+---
+export const prerender = false;
+import HubLayout from '../../layouts/HubLayout.astro';
+import HubClosed from '../../components/hub/HubClosed.astro';
+import PackCards from '../../components/hub/PackCards.astro';
+import { getHubState, hubIsClosed, hubResponseHeaders } from '../../lib/hub/state';
+import { listGames, listPacks } from '../../lib/hub/api';
+import { errorWording, nonAffiliation, words } from '../../lib/hub/wording';
+
+const hub = await getHubState();
+const closed = hubIsClosed(hub);
+hubResponseHeaders(Astro.response, hub);
+const [games, packs] = closed ? [null, null] : await Promise.all([
+  listGames(), listPacks({ cursor: Astro.url.searchParams.get('cursor') }),
+]);
+const next = packs?.ok ? packs.data.next_cursor : null;
+---
+<HubLayout title="Pack hub" hub={hub} noindex={closed}>
+  {closed ? <HubClosed hub={hub} /> : <>
+    <h1>Pack hub</h1>
+    {hub.state === 'read_only' && <p class="hub-maintenance">{words.read_only}</p>}
+    <nav aria-labelledby="games-title">
+      <h2 id="games-title">Games</h2>
+      {games?.ok ? <ul>{games.data.map(game => <li>
+        <a href={`/packs/games/${game.game_id}/`}>{game.display_name}</a>
+        {game.publisher_name !== null && <p>{game.publisher_name}</p>}
+        <p>{game.pack_count} packs</p>
+        <p>{nonAffiliation(game)}</p>
+      </li>)}</ul> : <p role="alert" class="hub-error">{errorWording(games && !games.ok ? games.code : 'internal_error')}</p>}
+    </nav>
+    <section aria-labelledby="packs-title">
+      <h2 id="packs-title">Newest packs</h2>
+      {packs?.ok ? packs.data.items.length > 0
+        ? <PackCards items={packs.data.items} games={games?.ok ? games.data : []} />
+        : <p>{words.emptyPacks}</p>
+        : <p role="alert" class="hub-error">{packs && !packs.ok && packs.status === 400 ? errorWording(packs.code) : words.packsError}</p>}
+      {next !== null && <nav aria-label="Pack pagination"><a href={`/packs/?cursor=${encodeURIComponent(next)}`}>More packs</a></nav>}
+    </section>
+  </>}
+</HubLayout>

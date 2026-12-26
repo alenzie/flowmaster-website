@@ -1,0 +1,53 @@
+---
+export const prerender = true;
+import HubLayout from '../../layouts/HubLayout.astro';
+import policy from '../../data/pack-hub-policy.json';
+import { hubPolicyComplete } from '../../lib/hub/policy';
+const { updated, version } = policy.policyDates.takedown;
+const agent = policy.dmcaAgent;
+---
+<HubLayout title="Pack hub copyright and takedown">
+  <article class="hub-policy">
+    <h1>Copyright and takedown</h1>
+    <p class="hub-trust">Draft — not yet in effect.</p>
+    <p>Last updated <time datetime={updated}>{updated}</time> · Version {version}</p>
+    <section aria-labelledby="agent">
+      <h2 id="agent">Designated copyright agent</h2>
+      {hubPolicyComplete() ? <dl>
+        <dt>Name or role</dt><dd>{agent.name}</dd>
+        <dt>Postal address</dt><dd class="hub-text">{agent.postalAddress}</dd>
+        <dt>Email address</dt><dd><a href={`mailto:${agent.email}`}>{agent.email}</a></dd>
+        <dt>Telephone number</dt><dd>{agent.phone}</dd>
+        <dt>Registration reference</dt><dd>{agent.registrationNumber}</dd>
+        <dt>Registration date</dt><dd>{agent.registrationDate}</dd>
+      </dl> : <p>The designated agent's details will be published here before the pack hub opens.</p>}
+    </section>
+    <section aria-labelledby="notice">
+      <h2 id="notice">Sending a copyright notice</h2>
+      <p>Send your notice to the designated copyright agent above. Include:</p>
+      <ul>
+        <li>Identification of the copyrighted work you believe has been infringed.</li>
+        <li>Identification of the material you want removed and where to find it, including the pack link and version.</li>
+        <li>Your contact details, including your postal address, telephone number and email address.</li>
+        <li>A statement that you believe in good faith that the use is not authorized by the copyright owner, its agent or the law.</li>
+        <li>A statement that the information in your notice is accurate and, under penalty of perjury, that you are authorized to act for the owner of the copyright you say has been infringed.</li>
+        <li>Your physical or electronic signature.</li>
+      </ul>
+      <p>A report button on a pack is not a legal notice.</p>
+    </section>
+    <section aria-labelledby="next">
+      <h2 id="next">What happens next</h2>
+      <p>The pack or version is withdrawn from view while the notice is handled, and the uploader is told. The uploader may send a counter-notice to the same designated agent.</p>
+      <p>After a counter-notice is forwarded to the claimant, the restore window is 10 to 14 business days. Flowmaster may restore the version in that window unless the claimant reports a court action seeking to restrain the alleged infringement.</p>
+    </section>
+    <section aria-labelledby="repeat-infringers">
+      <h2 id="repeat-infringers">Repeat infringers</h2>
+      <p>Accounts with repeated valid copyright notices are permanently banned.</p>
+    </section>
+    <section aria-labelledby="uploaders">
+      <h2 id="uploaders">For uploaders</h2>
+      <p>If your version is withdrawn, read the notice sent to you and check its status in <a href="/packs/mine/">My packs</a>. If you believe the removal was a mistake or the material was misidentified, send a counter-notice to the same designated copyright agent above. Include the affected pack and version, explain your response and ask the agent for the counter-notice requirements.</p>
+      <p>The version stays withdrawn while the notice is handled. The restore window described above starts when the counter-notice is forwarded to the claimant.</p>
+    </section>
+  </article>
+</HubLayout>

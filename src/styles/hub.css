@@ -1,0 +1,41 @@
+.hub-shell { max-width: 68rem; padding-block: clamp(3rem, 7vw, 6rem); }
+.hub-shell h1 { margin-bottom: 1.5rem; overflow-wrap: anywhere; }
+.hub-shell h2 { font-size: clamp(1.6rem, 3vw, 2rem); margin-bottom: 1rem; }
+.hub-shell h3 { margin-bottom: .6rem; }
+.hub-shell p { margin-block: .75rem; }
+.hub-shell section, .hub-shell nav { margin-block: 2.25rem; }
+.hub-shell a { text-decoration: underline; text-underline-offset: .2em; }
+.hub-shell a:hover { color: var(--yellow); }
+.hub-shell ul { padding-left: 1.3rem; }
+.hub-shell li { margin-block: .75rem; }
+.hub-policy ol { list-style: decimal; padding-left: 1.5rem; }
+.hub-policy ul { list-style: disc; }
+.hub-shell .hub-cards { list-style: none; padding: 0; display: grid; gap: 1.25rem; }
+.hub-card, .hub-trust, .hub-shell form { padding: clamp(1rem, 3vw, 1.6rem); border: 1px solid var(--rule-strong); border-radius: .4rem; background: var(--ground-2); }
+.hub-card h2 { font-stretch: 100%; text-transform: none; font-size: 1.5rem; }
+.hub-shell dl { display: grid; grid-template-columns: minmax(7rem, auto) 1fr; gap: .35rem 1rem; }
+.hub-shell dt { color: var(--ink-2); }
+.hub-shell dd { margin: 0; overflow-wrap: anywhere; }
+.hub-shell .hub-digest { display: block; font-size: .9rem; overflow-wrap: anywhere; user-select: text; margin-block: .75rem; }
+.hub-shell .hub-actions { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.hub-shell button, .hub-shell .hub-button { display: inline-block; padding: .55rem .9rem; border: 1px solid var(--rule-strong); border-radius: .25rem; background: var(--ground-3); color: var(--ink); cursor: pointer; }
+.hub-shell button:disabled, .hub-shell fieldset:disabled { opacity: .65; cursor: default; }
+.hub-shell fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.hub-shell legend, .hub-shell label { display: block; margin-block: .5rem; }
+.hub-shell input[type='radio'] { margin-right: .5rem; accent-color: var(--yellow); }
+.hub-shell textarea { display: block; width: 100%; min-height: 8rem; color: var(--ink); background: var(--ground); border: 1px solid var(--rule-strong); border-radius: .25rem; padding: .75rem; }
+.hub-shell :focus-visible { outline: 2px solid var(--yellow); outline-offset: 4px; }
+.hub-shell .hub-error, .hub-shell .hub-maintenance { border-left: 3px solid var(--yellow); padding-left: 1rem; color: var(--ink); }
+.hub-shell .hub-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.hub-status:empty, .hub-error:empty { margin: 0; padding: 0; border: 0; }
+.hub-shell [hidden] { display: none !important; }
+.hub-shell input[type='text'], .hub-shell input:not([type]), .hub-shell select { padding: .6rem; border: 1px solid var(--rule-strong); border-radius: .25rem; background: var(--ground); color: var(--ink); max-width: 100%; }
+.hub-shell input[type='checkbox'] { margin-right: .6rem; accent-color: var(--yellow); }
+.hub-shell input[type='file'] { display: block; max-width: 100%; margin-block: 1rem; }
+.hub-shell progress { width: min(100%, 28rem); accent-color: var(--yellow); }
+.hub-shell .hub-steps { padding-left: 1.5rem; }
+.hub-shell .hub-steps > [aria-current='step']::marker { font-weight: bold; }
+.hub-shell .hub-steps > li { padding-block: .5rem; }
+.hub-shell dialog { max-width: min(34rem, 90vw); margin: auto; padding: 1.5rem; color: var(--ink); background: var(--ground-2); border: 1px solid var(--rule-strong); border-radius: .4rem; }
+.hub-shell dialog::backdrop { background: rgb(0 0 0 / .75); }
+@media (max-width: 480px) { .hub-shell dl { grid-template-columns: 1fr; gap: .25rem; } .hub-shell dd { margin-bottom: .65rem; } }

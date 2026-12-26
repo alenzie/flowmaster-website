@@ -1,0 +1,19 @@
+---
+import type { GameCard, PackCard } from '../../data/pack-hub-contract';
+import { aiLine, formatDate, formatSize, nonAffiliation, ratingSummary, words } from '../../lib/hub/wording';
+interface Props { items: PackCard[]; games: GameCard[]; }
+const { items, games } = Astro.props;
+const gameMap = new Map(games.map(game => [game.game_id, game]));
+---
+<ul class="hub-cards">
+  {items.map(pack => <li><article class="hub-card">
+    <h2><a href={`/packs/${pack.pack_id}/`}>{pack.title}</a></h2>
+    <p>Uploaded by {pack.uploader_handle}</p>
+    <p><a href={`/packs/games/${pack.game_id}/`}>{pack.game_name}</a></p>
+    <p>{nonAffiliation(gameMap.get(pack.game_id) ?? { display_name: pack.game_name, publisher_name: null })}</p>
+    <p>Version {pack.version} · {formatSize(pack.size_bytes)} · <time datetime={pack.published_at}>{formatDate(pack.published_at)}</time></p>
+    <p>{words.grade}</p>
+    <p>{aiLine(pack.ai_assistance)}</p>
+    <p>{ratingSummary(pack.rating_average, pack.rating_count)}</p>
+  </article></li>)}
+</ul>

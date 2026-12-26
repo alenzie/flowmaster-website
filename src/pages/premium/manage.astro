@@ -1,0 +1,22 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import '../../styles/notice.css';
+import { stripePortalLoginUrl } from '../../lib/backend';
+---
+<BaseLayout title="Manage subscription" description="Flowmaster Premium" showNav={false} showTrialData={false} noindex>
+  <section class="nf nf--standalone">
+    <div class="wrap">
+      <a class="nf-brand" href="/" aria-label="Flowmaster home"><img src="/brand/LogoHorizontalLockup-LiveEditor.svg" alt="Flowmaster Live Editor" width="176" height="80" /></a>
+      <div class="nf-copy">
+        <p class="label">Flowmaster Premium</p>
+        <h1 class="display nf-title nf-title--long">Manage your subscription</h1>
+        <p class="nf-lede">Change your payment method, see invoices or cancel your Flowmaster Premium subscription.</p>
+        {stripePortalLoginUrl ? <>
+          <div class="nf-actions"><a class="btn-primary" href={stripePortalLoginUrl} rel="noopener noreferrer">Manage subscription</a></div>
+          <p class="nf-more">Opens Stripe’s secure sign-in page.</p>
+        </> : <p class="nf-more">The sign-in link isn’t available on this page yet. If you have a Premium receipt email, use the link in it, or email <a href="mailto:support@flowmastersuite.com">support@flowmastersuite.com</a>.</p>}
+        <div class="nf-actions"><a href="/">Back to the home page</a></div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

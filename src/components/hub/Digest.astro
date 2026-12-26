@@ -1,0 +1,9 @@
+---
+interface Props { sha256: string; label: string; }
+const { sha256, label } = Astro.props;
+---
+<div>
+  <p>{label}</p>
+  <code class="hub-digest" aria-label={label}>{sha256}</code>
+  <button type="button" data-copy-digest={sha256} aria-label={`Copy ${label}`}>Copy SHA-256</button>
+</div>

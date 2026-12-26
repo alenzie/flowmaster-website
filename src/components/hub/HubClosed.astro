@@ -1,0 +1,11 @@
+---
+import { stateWording, words } from '../../lib/hub/wording';
+import type { HubState } from '../../lib/hub/state';
+interface Props { hub: HubState; }
+const { hub } = Astro.props;
+---
+<h1>Pack hub</h1>
+<p>{stateWording(hub.state)}</p>
+{hub.state === 'not_open' && <p>{words.waiting}</p>}
+{hub.state === 'unreachable' && hub.retryAfter !== null && <p>Try again in {hub.retryAfter} seconds.</p>}
+<p><a href="/">Flowmaster home</a></p>

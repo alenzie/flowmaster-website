@@ -1,3 +1,5 @@
+> Historical note: this describes the earlier Supabase setup. Sign-in now goes through WorkOS (`src/lib/account.ts`), and API settings live in `src/data/backend.json`.
+
 # Release email preferences
 
 2026-10-07 — owner approved the release planner phases, including a separate announcement channel for explicitly opted-in subscribers.

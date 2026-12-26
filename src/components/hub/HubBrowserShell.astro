@@ -1,0 +1,13 @@
+---
+import HubLayout from '../../layouts/HubLayout.astro';
+import HubClosed from './HubClosed.astro';
+import type { HubState } from '../../lib/hub/state';
+interface Props { title: string; }
+const { title } = Astro.props;
+const hub: HubState = { state: 'not_open', waiting: 'browser_check', retryAfter: null, limits: null };
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+---
+<HubLayout title={title} hub={hub} noindex>
+  <div id="hub-content"><HubClosed hub={hub} /></div>
+  <template id="hub-page"><slot /></template>
+</HubLayout>

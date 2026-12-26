@@ -35,79 +35,45 @@
       </div>
     </div>
 
-    <div class="stats-footer">
+    <div class="stats-footer" role="status" aria-live="polite">
       <span id="stats-timestamp" class="stats-timestamp">Loading...</span>
     </div>
   </div>
 </section>
 
 <script>
-  // Fetch stats from Supabase edge function
+  import { apiReady, config, functionUrl } from '../lib/backend';
+  const timestamp = document.getElementById('stats-timestamp');
+  const unavailable = () => {
+    if (timestamp) timestamp.textContent = 'Statistics are unavailable';
+  };
   async function fetchStats() {
     try {
-      const response = await fetch(
-        'https://jwwbwozjvfiheunavbnk.supabase.co/functions/v1/get-public-stats',
-        {
-          headers: {
-            'apikey': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp3d2J3b3pqdmZpaGV1bmF2Ym5rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY4MDA1ODAsImV4cCI6MjA4MjM3NjU4MH0.hJau-XnPeTLJ2Q6f-VMNHF4YS92EBDR7FmSKVa3cX10',
-          },
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-
-      const data = await response.json();
-
-      // Update DOM with smooth animation
-      const updateValue = (selector: string, value: number) => {
-        const el = document.querySelector(selector);
-        if (el) {
-          el.textContent = value.toLocaleString();
-          el.classList.add('stat-updated');
-          setTimeout(() => el.classList.remove('stat-updated'), 500);
-        }
-      };
-
-      updateValue('[data-stat="24h"]', data.active_users.last_24h);
-      updateValue('[data-stat="7d"]', data.active_users.last_7d);
-      updateValue('[data-stat="14d"]', data.active_users.last_14d);
-      updateValue('[data-stat="total"]', data.total_activated);
-
-      // Update timestamp
-      const timestamp = new Date(data.timestamp);
-      const timestampEl = document.getElementById('stats-timestamp');
-      if (timestampEl) {
-        timestampEl.textContent = `Updated ${timestamp.toLocaleTimeString()}`;
-        timestampEl.classList.remove('stats-error');
-      }
-
-    } catch (error) {
-      console.error('Stats fetch error:', error);
-
-      // Show error state
-      document.querySelectorAll('.stat-value').forEach(el => {
-        el.textContent = '—';
+      const response = await fetch(functionUrl('get-public-stats'), {
+        headers: { apikey: config.publishableKey },
       });
-
-      const timestampEl = document.getElementById('stats-timestamp');
-      if (timestampEl) {
-        timestampEl.textContent = 'Unable to load stats';
-        timestampEl.classList.add('stats-error');
-      }
+      if (!response.ok) throw new Error('Statistics unavailable');
+      const data = await response.json();
+      const figures = [data?.active_users?.last_24h, data?.active_users?.last_7d,
+        data?.active_users?.last_14d, data?.total_activated];
+      const names = ['24h', '7d', '14d', 'total'];
+      const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+      figures.forEach((value, index) => {
+        const el = document.querySelector(`[data-stat="${names[index]}"]`);
+        if (el) el.textContent = isNumber(value) ? value.toLocaleString() : '—';
+      });
+      const updated = new Date(data?.timestamp);
+      if (!figures.some(isNumber) || Number.isNaN(updated.getTime())) unavailable();
+      else if (timestamp) timestamp.textContent = `Updated ${updated.toLocaleTimeString()}`;
+    } catch {
+      document.querySelectorAll('.stat-value').forEach(el => { el.textContent = '—'; });
+      unavailable();
     }
   }
-
-  // Fetch on page load
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', fetchStats);
-  } else {
-    fetchStats();
-  }
-
-  // Refresh every 60 seconds
-  setInterval(fetchStats, 60000);
+  if (apiReady) {
+    void fetchStats();
+    setInterval(fetchStats, 60000);
+  } else unavailable();
 </script>
 
 <style>

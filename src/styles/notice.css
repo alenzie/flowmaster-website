@@ -47,3 +47,9 @@
   .nf-side { order: -1; }
   .nf-side--after { order: 0; margin-top: 0.5rem; }
 }
+
+.nf--standalone { padding-top: clamp(2rem, 5vw, 4rem); }
+.nf--standalone .nf-copy { max-width: 52rem; overflow-wrap: anywhere; }
+.nf-brand { display: inline-block; margin-bottom: clamp(2.5rem, 6vw, 4rem); }
+.nf-brand img { width: 176px; height: auto; }
+.nf--standalone a:focus-visible { outline: 2px solid var(--yellow); outline-offset: 5px; }
