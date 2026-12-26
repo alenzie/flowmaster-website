@@ -57,6 +57,7 @@ const canonicalUrl = new URL(Astro.url.pathname, siteUrl).href;
     <meta name="twitter:image" content={`${siteUrl}${ogImage}`} />
 
     <title>{fullTitle}</title>
+    <slot name="head" />
   </head>
   <body class="min-h-screen flex flex-col">
     <a class="skip-link" href="#main">Skip to content</a>

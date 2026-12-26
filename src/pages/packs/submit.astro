@@ -1,0 +1,76 @@
+---
+export const prerender = true;
+import HubBrowserShell from '../../components/hub/HubBrowserShell.astro';
+import { words } from '../../lib/hub/wording';
+---
+<HubBrowserShell title="Submit a pack">
+  <h1>Submit a pack</h1>
+  <p id="submit-link-notice" hidden>{words.invalidSubmitLink}</p>
+  <p id="submit-error" class="hub-error" role="alert" tabindex="-1"></p>
+  <ol id="submit-steps" class="hub-steps">
+    <li data-step="1" aria-current="step"><h2 id="step-1-title" tabindex="-1">Sign in</h2>
+      <div data-step-panel="1">
+        <p>{words.submitAccount}</p>
+        <div id="hub-signed-out"><a id="hub-signin" class="hub-button" href="/packs/age/?next=%2Fpacks%2Fsubmit">Sign in</a></div>
+        <p id="submit-email" hidden>{words.submitUnverified} <a href="/account">Your account page</a></p>
+      </div>
+    </li>
+    <li data-step="2"><h2 id="step-2-title" tabindex="-1">Profile</h2>
+      <div data-step-panel="2" hidden>
+        <form id="submit-profile" aria-describedby="profile-error">
+          <fieldset><legend>Your public profile</legend>
+            <div id="profile-new">
+              <label for="profile-handle">Public handle</label>
+              <input id="profile-handle" name="handle" autocomplete="nickname" pattern="[a-z0-9_]+" required aria-describedby="handle-help profile-error" />
+              <p id="handle-help"></p>
+              <label><input id="profile-age" type="checkbox" required aria-describedby="profile-error" />{words.profileAge}</label>
+            </div>
+            <label><input id="profile-rules" type="checkbox" required aria-describedby="profile-error" />{words.profileRules} (<a href="/packs/rules/">community rules</a>)</label>
+            <p id="profile-error" class="hub-error" role="alert"></p>
+            <button type="submit">Save profile</button>
+          </fieldset>
+        </form>
+      </div>
+    </li>
+    <li data-step="3"><h2 id="step-3-title" tabindex="-1">File</h2>
+      <div data-step-panel="3" hidden>
+        <p class="hub-trust" id="crops-notice">{words.crops}</p>
+        <form id="submit-file" aria-describedby="file-error crops-notice">
+          <fieldset><legend>Exported pack file</legend>
+            <label for="pack-file">Choose a .fmdt file</label>
+            <input id="pack-file" type="file" accept=".fmdt" required aria-describedby="file-error crops-notice" />
+            <p id="file-digest-result"></p>
+            <p id="upload-quota"></p>
+            <p id="file-error" class="hub-error" role="alert" tabindex="-1"></p>
+            <button id="upload-button" type="submit" disabled>Upload file</button>
+          </fieldset>
+        </form>
+        <div id="upload-progress" hidden>
+          <label for="upload-meter">Upload progress</label><progress id="upload-meter" max="100" value="0"></progress>
+          <p id="upload-percent">0%</p><button type="button" id="upload-abort">Cancel</button>
+        </div>
+        <button type="button" id="upload-cancel-submission" hidden>Cancel uploaded submission</button>
+      </div>
+    </li>
+    <li data-step="4"><h2 id="step-4-title" tabindex="-1">Attest and submit</h2>
+      <div data-step-panel="4" hidden>
+        <dl id="upload-details"></dl>
+        <p id="upload-nonaffiliation"></p>
+        <p id="upload-expiry"></p>
+        <form id="submit-attest" aria-describedby="attest-error">
+          <fieldset><legend>Statements</legend>
+            <label><input id="attest-rights" type="checkbox" required aria-describedby="attest-error" />{words.attestRights}</label>
+            <label><input id="attest-crops" type="checkbox" required aria-describedby="attest-error" />{words.attestCrops}</label>
+            <label><input id="attest-age" type="checkbox" required aria-describedby="attest-error" />{words.attestAge}</label>
+            <label for="attest-note">Note to reviewers (optional, short plain text)</label>
+            <textarea id="attest-note" rows="3"></textarea>
+            <p id="attest-error" class="hub-error" role="alert" tabindex="-1"></p>
+            <button type="submit">Submit for review</button>
+          </fieldset>
+        </form>
+      </div>
+    </li>
+  </ol>
+  <div id="submit-success" hidden><p tabindex="-1" id="submit-result">{words.submitSuccess}</p><a href="/packs/mine/">My packs</a></div>
+</HubBrowserShell>
+<script>import '../../scripts/hub/submit';</script>

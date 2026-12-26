@@ -1,0 +1,27 @@
+---
+export const prerender = true;
+import HubBrowserShell from '../../components/hub/HubBrowserShell.astro';
+---
+<HubBrowserShell title="My packs">
+  <h1 tabindex="-1" id="mine-title">My packs</h1>
+  <div id="hub-signed-out" hidden><p><a id="hub-signin" href="/packs/age/?next=%2Fpacks%2Fmine%2F">Sign in to see My packs</a></p></div>
+  <div id="mine-content" hidden>
+    <p id="mine-error" class="hub-error" role="alert" tabindex="-1"></p>
+    <p id="mine-loading">Loading your packs</p>
+    <ul id="mine-packs" class="hub-cards" aria-label="Your submissions"></ul>
+    <p id="mine-empty" hidden>You haven't uploaded a pack yet. <a href="/packs/submit">Submit a pack</a></p>
+    <section aria-labelledby="mine-comments-title">
+      <h2 id="mine-comments-title">My comments</h2>
+      <p id="comments-loading">Loading your comments</p>
+      <ul id="mine-comments" aria-label="Your comments"></ul>
+      <p id="comments-empty" hidden>No comments yet.</p>
+      <button id="mine-more" type="button" hidden>More comments</button>
+    </section>
+  </div>
+  <dialog id="mine-confirm" aria-labelledby="confirm-title" aria-describedby="confirm-description">
+    <h2 id="confirm-title">Confirm action</h2>
+    <p id="confirm-description"></p>
+    <form method="dialog"><button value="cancel" autofocus>Keep it</button><button value="confirm">Confirm</button></form>
+  </dialog>
+</HubBrowserShell>
+<script>import '../../scripts/hub/mine';</script>

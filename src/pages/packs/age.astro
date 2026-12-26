@@ -1,0 +1,24 @@
+---
+export const prerender = true;
+import HubBrowserShell from '../../components/hub/HubBrowserShell.astro';
+const year = new Date().getUTCFullYear();
+const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+---
+<HubBrowserShell title="Pack hub age check">
+  <h1>Pack hub age check</h1>
+  <form id="hub-age-form">
+    <fieldset><legend>Date of birth</legend>
+      <label for="birth-month">Month</label>
+      <select id="birth-month" required><option value="">Choose month</option>{months.map((month, i) => <option value={i + 1}>{month}</option>)}</select>
+      <label for="birth-year">Year</label>
+      <select id="birth-year" required><option value="">Choose year</option>{Array.from({ length: 121 }, (_, i) => <option value={year - i}>{year - i}</option>)}</select>
+      <button type="submit">Continue</button>
+    </fieldset>
+  </form>
+  <p id="age-result" tabindex="-1"></p>
+  <div id="age-actions" class="hub-actions" hidden>
+    <button id="age-signin" type="button">Sign in</button>
+    <button id="age-signup" type="button">Create account</button>
+  </div>
+</HubBrowserShell>
+<script>import '../../scripts/hub/age';</script>

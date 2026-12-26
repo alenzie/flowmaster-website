@@ -31,6 +31,7 @@ import { config, signInReady } from '../lib/backend';
 <script>
   import { config, signInReady } from '../lib/backend';
   import type { AccountClient, IdentityResult } from '../lib/account';
+  import { validateHubReturn } from '../lib/hub/return';
   const $ = (id: string) => document.getElementById(id)!;
   const message = (text: string) => { $('account-message').textContent = text; };
   async function start() {
@@ -88,6 +89,14 @@ import { config, signInReady } from '../lib/backend';
       }
       const result = await readIdentity(client, fresh, forceRefresh);
       if (current !== epoch) return;
+      if (fresh && result.status === 'ok') {
+        try {
+          const saved = sessionStorage.getItem('fm_hub_return');
+          sessionStorage.removeItem('fm_hub_return');
+          const next = validateHubReturn(saved);
+          if (next) { location.replace(next); return; }
+        } catch { /* Account access still works when session storage is unavailable. */ }
+      }
       const failure = first && result.status !== 'ok' && (providerError || (hadCode && !client.getUser()));
       show(result, failure ? callbackMessage || 'Sign-in could not be completed. Please try again.' : result.status === 'signed_out' && client.getUser() ? 'Your sign-in has expired. Please sign in again.' : '');
     }

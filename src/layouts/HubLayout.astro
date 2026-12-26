@@ -10,9 +10,11 @@ let authOrigin = '';
 if (isSet(config.workosAuthDomain)) {
   try { authOrigin = ` ${new URL(`https://${config.workosAuthDomain}`).origin}`; } catch { /* Unconfigured sign-in stays disabled. */ }
 }
-Astro.response.headers.set('Content-Security-Policy', `connect-src 'self' ${new URL(config.apiUrl).origin}${authOrigin}; img-src 'self'; object-src 'none'; base-uri 'self'`);
+const csp = `connect-src 'self' ${new URL(config.apiUrl).origin}${authOrigin}; img-src 'self'; object-src 'none'; base-uri 'self'`;
+Astro.response.headers.set('Content-Security-Policy', csp);
 ---
 <BaseLayout title={title} description="Community packs for Flowmaster." noindex={noindex} hubFooter>
+  <meta slot="head" http-equiv="Content-Security-Policy" content={csp} />
   <div class="wrap hub-shell" data-hub-state={hub.state} data-hub-waiting={hub.waiting ?? ''}>
     <slot />
     <p id="hub-status" class="hub-status" role="status" aria-live="polite" aria-atomic="true"></p>

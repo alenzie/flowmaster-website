@@ -27,4 +27,13 @@
 .hub-shell .hub-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .hub-status:empty, .hub-error:empty { margin: 0; padding: 0; border: 0; }
 .hub-shell [hidden] { display: none !important; }
+.hub-shell input[type='text'], .hub-shell input:not([type]), .hub-shell select { padding: .6rem; border: 1px solid var(--rule-strong); border-radius: .25rem; background: var(--ground); color: var(--ink); max-width: 100%; }
+.hub-shell input[type='checkbox'] { margin-right: .6rem; accent-color: var(--yellow); }
+.hub-shell input[type='file'] { display: block; max-width: 100%; margin-block: 1rem; }
+.hub-shell progress { width: min(100%, 28rem); accent-color: var(--yellow); }
+.hub-shell .hub-steps { padding-left: 1.5rem; }
+.hub-shell .hub-steps > [aria-current='step']::marker { font-weight: bold; }
+.hub-shell .hub-steps > li { padding-block: .5rem; }
+.hub-shell dialog { max-width: min(34rem, 90vw); margin: auto; padding: 1.5rem; color: var(--ink); background: var(--ground-2); border: 1px solid var(--rule-strong); border-radius: .4rem; }
+.hub-shell dialog::backdrop { background: rgb(0 0 0 / .75); }
 @media (max-width: 480px) { .hub-shell dl { grid-template-columns: 1fr; gap: .25rem; } .hub-shell dd { margin-bottom: .65rem; } }

@@ -1,0 +1,8 @@
+{
+  "headers": [
+    {
+      "source": "/packs/:page(age|submit|mine){/}?",
+      "headers": [{ "key": "Cache-Control", "value": "private, no-store" }]
+    }
+  ]
+}

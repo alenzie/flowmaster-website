@@ -31,7 +31,30 @@ export const words = {
   emptyMine: "You haven't uploaded a pack yet.",
   withdrawnResponse: 'This version was withdrawn by Flowmaster. See the takedown policy if you want to respond.',
   stale: 'This changed elsewhere. The list has been refreshed.',
+  invalidSubmitLink: 'This link carried no valid pack details; you can still choose a file.',
+  submitAccount: 'A Flowmaster account with a verified email',
+  submitUnverified: 'Verify your email on your account page, then come back.',
+  crops: 'Crops are downloadable by anyone. A pack file contains the example images (crops) cut from game footage. Once a pack is published, anyone can download it and open those images. Check every crop before you upload: remove or recapture any that show other players\' names or anything private. The Flowmaster Authoring Tool has no blur tool in this release.',
+  digestMatch: 'This is the file Flowmaster exported (digest matches).',
+  digestMismatch: 'This file is not the export the app pointed to. Choose the .fmdt you just exported, or export it again.',
+  uploadMismatch: 'The hub received a different pack than the app exported',
+  uploadNetwork: "The upload did not finish. It may have used one of today's attempts.",
+  attestRights: 'I made this pack, or I have the right to share it, and I accept that Flowmaster may remove it.',
+  attestCrops: 'I understand that the images in this pack can be downloaded by anyone once it is published.',
+  attestAge: 'I am 13 or older.',
+  profileAge: 'I am 13 or older',
+  profileRules: 'I have read the community rules',
+  submitSuccess: 'Submitted. A Flowmaster reviewer will look at it. Nothing is public until it is published. Track it under My packs.',
+  reportCopyright: 'To send a formal copyright notice, use the takedown page instead (a report is not a legal notice).',
+  reportDuplicate: 'You have already reported this and it is still open.',
+  reportMissing: "That pack or comment isn't available any more.",
+  reportSuccess: 'Thanks. A Flowmaster reviewer will look at this.',
+  ageBlocked: "Sorry, you can't use the pack hub.",
+  signInUnavailable: "Sign-in isn't available yet.",
+  communityNonAffiliation: 'Packs on this site are made by the community. Flowmaster is not affiliated with, sponsored by, or endorsed by any game or game publisher.',
 } as const;
+export const uploadQuota = (count: number) => `Each upload attempt counts toward ${count} a day, including attempts the hub refuses.`;
+export const uploadExpiry = (date: string) => `This upload expires at ${formatDateTime(date)} if you do not submit it.`;
 export const stateWording = (state: HubState['state']): string => state === 'open' ? '' : words[state];
 export const nonAffiliation = (game: Pick<GameCard, 'display_name' | 'publisher_name'>): string =>
   `Not affiliated with, sponsored by, or endorsed by ${game.publisher_name ?? `the publisher of ${game.display_name}`}.`;

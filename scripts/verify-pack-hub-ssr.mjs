@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { parse } from 'parse5';
+import { getTransformedRoutes } from '@vercel/routing-utils';
 
 const configured = process.argv.includes('--configured');
 const root = new URL('../', import.meta.url);
@@ -57,27 +58,42 @@ async function render(path) {
   await handler(req, res);
   res.html = Buffer.concat(chunks).toString('utf8');
   assert.equal((res.html.match(/<h1(?:\s|>)/g) ?? []).length, 1);
-  assert.equal((res.html.match(/aria-live="polite"/g) ?? []).length, 1);
+  assert.equal((res.html.match(/aria-live="polite"/g) ?? []).length, path.startsWith('/packs/report/') && res.html.includes('id="report-form"') ? 2 : 1);
   assert.match(res.html, /Pack hub policies/);
   return res;
 }
 try {
-  for (const path of ['/packs/INVALID/', '/packs/games/INVALID/']) {
+  for (const path of ['/packs/INVALID/', '/packs/games/INVALID/', '/packs/report/', '/packs/report/?pack=INVALID', `/packs/report/?pack=${id}&extra=x`, `/packs/report/?pack=${id}&comment=INVALID`, `/packs/report/?pack=${id}&pack=${id}`]) {
     calls = [];
     assert.equal((await render(path)).status, 404);
     assert.equal(calls.length, 0);
   }
   if (!configured) {
-    for (const path of ['/packs/', '/packs/games/sample-game/', `/packs/${id}/`]) {
+    for (const path of ['/packs/', '/packs/games/sample-game/', `/packs/${id}/`, `/packs/report/?pack=${id}`]) {
       const page = await render(path);
       assert.equal(page.status, 503);
-      assert.equal(page.headers.get('Cache-Control'), 'no-store');
+      assert.equal(page.headers.get('Cache-Control'), path.startsWith('/packs/report/') ? 'private, no-store' : 'no-store');
       assert.equal(page.headers.get('Retry-After'), '300');
       assert.match(page.html, /name="robots" content="noindex,nofollow"/);
       assert.match(page.html, /data-hub-waiting="site_config_incomplete"/);
       assert.doesNotMatch(page.html, /<form|Sign in to rate/);
     }
     assert.equal(calls.length, 0);
+    for (const page of ['age', 'mine', 'submit']) {
+      const html = readFileSync(new URL(`.vercel/output/static/packs/${page}/index.html`, root), 'utf8');
+      assert.match(html, /name="robots" content="noindex,nofollow"/);
+      const nodes = descendants(parse(html)); // template contents are inert, outside the active document.
+      assert.equal(nodes.filter(node => node.tagName === 'form').length, 0);
+      assert.equal(nodes.filter(node => node.tagName === 'h1').length, 1);
+      assert.match(html, /http-equiv="Content-Security-Policy"/);
+    }
+    // Astro's standalone build does not merge vercel.json; Vercel applies these at deployment.
+    const deployment = getTransformedRoutes(JSON.parse(readFileSync(new URL('vercel.json', root), 'utf8')));
+    assert.equal(deployment.error, null);
+    for (const page of ['age', 'mine', 'submit']) for (const slash of ['', '/']) {
+      assert.ok(deployment.routes.some(route => new RegExp(route.src).test(`/packs/${page}${slash}`)
+        && route.headers?.['Cache-Control'] === 'private, no-store'));
+    }
     const home = readFileSync(new URL('.vercel/output/static/index.html', root), 'utf8');
     assert.doesNotMatch(home, /Pack hub policies|href="\/packs/);
     execFileSync(process.execPath, [import.meta.filename, '--configured'], { stdio: 'inherit' });
@@ -102,6 +118,16 @@ try {
     assert.ok(pack.html.includes(`?comments=${encodeURIComponent(cursor)}`));
     assert.match(pack.html, /maxlength="60"/);
     assert.match(pack.html, /rel="nofollow noindex"/);
+    for (const query of [`pack=${id}`, `pack=${id}&comment=${commentId}`]) {
+      const report = await render(`/packs/report/?${query}`);
+      assert.equal(report.status, 200);
+      assert.equal(report.headers.get('Cache-Control'), 'private, no-store');
+      assert.match(report.html, /name="robots" content="noindex,nofollow"/);
+      assert.match(report.html, /maxlength="1000"/);
+      assert.doesNotMatch(report.html, /\{\{OWNER:|Bearer|access_token/);
+      assert.equal((report.html.match(/name="reason"/g) ?? []).length, 7);
+      assert.match(report.html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+    }
     for (const path of [`/packs/?cursor=${encodeURIComponent(cursor)}`, `/packs/games/sample-game/?cursor=${encodeURIComponent(cursor)}`, `/packs/${id}/?comments=${encodeURIComponent(cursor)}`]) {
       const page = await render(path);
       assert.equal(page.status, 200);
@@ -116,6 +142,8 @@ try {
     assert.equal((readonly.html.match(/<fieldset disabled/g) ?? []).length, 2);
     mode = 'missing';
     for (const path of ['/packs/games/sample-game/', `/packs/${id}/`]) assert.equal((await render(path)).status, 404);
+    const missingReport = await render(`/packs/report/?pack=${id}`);
+    assert.equal(missingReport.status, 404); assert.match(missingReport.html, /That pack or comment isn(?:&#39;|')t available any more\./);
     mode = 'closed';
     const closed = await render('/packs/');
     assert.equal(closed.status, 503);
