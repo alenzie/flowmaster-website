@@ -1,0 +1,119 @@
+---
+export const prerender = false;
+import HubLayout from '../../layouts/HubLayout.astro';
+import HubClosed from '../../components/hub/HubClosed.astro';
+import Digest from '../../components/hub/Digest.astro';
+import { isUuid } from '../../data/pack-hub-contract';
+import { functionUrl } from '../../lib/backend';
+import { getHubState, hubIsClosed, hubResponseHeaders, type HubState } from '../../lib/hub/state';
+import { getPack, listComments } from '../../lib/hub/api';
+import { aiLine, errorWording, formatDate, formatSize, nonAffiliation, ratingBasis, ratingSummary, words } from '../../lib/hub/wording';
+
+const id = Astro.params.pack_id;
+const invalid = !isUuid(id);
+const hub: HubState = invalid
+  ? { state: 'not_open', waiting: 'invalid_path', retryAfter: null, limits: null } : await getHubState();
+const closed = !invalid && hubIsClosed(hub);
+const result = invalid || closed ? null : await getPack(id);
+const pack = result?.ok ? result.data : null;
+const missing = invalid || (result && !result.ok && result.status === 404 && result.code === 'not_found');
+hubResponseHeaders(Astro.response, hub, !!missing);
+if (result && !result.ok && !missing) {
+  Astro.response.status = 503;
+  Astro.response.headers.set('Cache-Control', 'no-store');
+}
+const current = pack?.versions.find(version => version.version === pack.current);
+const comments = pack ? await listComments(pack.pack_id, Astro.url.searchParams.get('comments')) : null;
+const next = comments?.ok ? comments.data.next_cursor : null;
+const download = (version: string) => `${functionUrl(`pack-hub/packs/${pack!.pack_id}/download`)}?v=${encodeURIComponent(version)}`;
+const appLink = hub.state === 'open' && pack && isUuid(pack.pack_id) ? 'flowmaster://pack/' + pack.pack_id : null;
+---
+<HubLayout title={pack?.title ?? 'Pack'} hub={hub} noindex={closed || !!missing || !!(result && !result.ok)}>
+  {missing ? <><h1>Pack unavailable</h1><p>{words.packMissing}</p><p><a href="/packs/">Pack hub</a></p></>
+    : closed ? <HubClosed hub={hub} />
+    : !pack || !current ? <><h1>Pack unavailable</h1><p role="alert" class="hub-error">{errorWording(result && !result.ok ? result.code : 'internal_error')}</p></>
+    : <article data-pack-id={pack.pack_id}>
+      <h1>{pack.title}</h1>
+      <p><a href={`/packs/games/${pack.game.game_id}/`}>{pack.game.display_name}</a></p>
+      <p>{nonAffiliation(pack.game)}</p>
+      <dl>
+        <dt>Uploader</dt><dd>{pack.uploader_handle}</dd>
+        <dt>Author</dt><dd>{pack.author_display}</dd>
+        {pack.license !== null && <><dt>License</dt><dd>{pack.license}</dd></>}
+        {pack.min_engine_version !== null && <><dt>Minimum engine version</dt><dd>{pack.min_engine_version}</dd></>}
+        <dt>Current version</dt><dd>{pack.current}</dd>
+        <dt>Size</dt><dd>{formatSize(current.size)}</dd>
+        <dt>Published</dt><dd><time datetime={current.published_at}>{formatDate(current.published_at)}</time></dd>
+      </dl>
+      <p class="hub-text">{pack.description}</p>
+      <p>{words.grade}</p>
+      <p>{aiLine(pack.ai_assistance)}</p>
+      <section class="hub-trust" aria-label="Uploader and file digest">
+        <p>Uploaded by {pack.uploader_handle}</p>
+        <p>{words.digest}</p>
+        <Digest sha256={current.sha256} label="SHA-256 of the current version" />
+        <p>{words.listing}</p>
+      </section>
+      <section aria-label="Get this pack">
+        {hub.state === 'read_only' && <p class="hub-maintenance">{words.read_only}</p>}
+        <div class="hub-actions">
+          <a class="hub-button" rel="nofollow noindex" href={download(pack.current)} aria-label={`Download .fmdt (${formatSize(current.size)}): ${pack.title}`}>Download .fmdt ({formatSize(current.size)})</a>
+          {appLink && <a class="hub-button" href={appLink} aria-label={`Open in Flowmaster: ${pack.title}`}>Open in Flowmaster</a>}
+        </div>
+        <p>{words.import}</p>
+        {appLink && <p>{words.app}</p>}
+      </section>
+      <section aria-labelledby="versions-title">
+        <h2 id="versions-title">Versions</h2>
+        <ul>{pack.versions.map(version => <li>
+          <h3>Version {version.version}</h3>
+          <p>Uploaded by {pack.uploader_handle}</p>
+          <p>{formatSize(version.size)} · <time datetime={version.published_at}>{formatDate(version.published_at)}</time></p>
+          <Digest sha256={version.sha256} label={`SHA-256 of version ${version.version}`} />
+          <a rel="nofollow noindex" href={download(version.version)} aria-label={`Download .fmdt (${formatSize(version.size)}): ${pack.title}, version ${version.version}`}>Download .fmdt ({formatSize(version.size)})</a>
+        </li>)}</ul>
+      </section>
+      <section aria-labelledby="rating-title">
+        <h2 id="rating-title">Rating</h2>
+        <p>{ratingSummary(pack.rating.average, pack.rating.count)}</p>
+        <p>{ratingBasis(pack.rating.count)}</p>
+        <p data-signed-out-rating><a href={`/packs/age/?next=/packs/${pack.pack_id}/`}>{words.signInRating}</a></p>
+        <p>{words.ratingExplanation}</p>
+        <p id="rating-reason" hidden></p>
+        <p id="rating-error" class="hub-error" role="alert"></p>
+        <form id="hub-rating" hidden aria-describedby="rating-error">
+          <fieldset disabled aria-describedby="rating-error">
+            <legend>Your rating</legend>
+            {[1, 2, 3, 4, 5].map(stars => <label><input type="radio" name="stars" value={stars} required aria-describedby="rating-error" />{stars} {stars === 1 ? 'star' : 'stars'}</label>)}
+            <button type="submit">Save rating</button>
+            <button id="hub-rating-clear" type="button">Clear rating</button>
+          </fieldset>
+        </form>
+      </section>
+      <section aria-labelledby="comments-title">
+        <h2 id="comments-title">Comments</h2>
+        {comments?.ok ? comments.data.items.length > 0 ? <ul>{comments.data.items.map(comment => <li><article>
+          <h3>{comment.handle}</h3>
+          <p class="hub-text">{comment.body}</p>
+          <p><time datetime={comment.created_at}>{formatDate(comment.created_at)}</time></p>
+          <a href={`/packs/report/?pack=${pack.pack_id}&comment=${comment.comment_id}`}>Report this comment</a>
+        </article></li>)}</ul> : <p>No comments yet.</p>
+          : <p class="hub-error" role="alert">{comments && !comments.ok && comments.status === 400 ? errorWording(comments.code) : words.commentsError}</p>}
+        {next !== null && <nav aria-label="Comment pagination"><a href={`/packs/${pack.pack_id}/?comments=${encodeURIComponent(next)}`}>More comments</a></nav>}
+        <p id="comment-error" class="hub-error" role="alert"></p>
+        <p id="hub-profile-required" hidden><a href="/packs/submit/">Complete your pack hub profile.</a></p>
+        <form id="hub-comment" hidden aria-describedby="comment-error">
+          <fieldset disabled>
+            <label for="hub-comment-body">Your comment</label>
+            <textarea id="hub-comment-body" name="body" required maxlength={hub.limits?.comment_body_max ?? 0} aria-describedby="comment-review comment-error"></textarea>
+            <p id="comment-review">{words.commentReview}</p>
+            <button type="submit">Post comment for review</button>
+          </fieldset>
+        </form>
+      </section>
+      <p><a href={`/packs/report/?pack=${pack.pack_id}`}>Report this pack</a></p>
+    </article>}
+</HubLayout>
+<script>
+  import '../../scripts/hub/pack';
+</script>

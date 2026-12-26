@@ -11,6 +11,7 @@ interface Props {
   showNav?: boolean;
   showTrialData?: boolean;
   noindex?: boolean;
+  hubFooter?: boolean;
   ogImage?: string;
 }
 
@@ -20,6 +21,7 @@ const {
   showNav = true,
   showTrialData = true,
   noindex = false,
+  hubFooter = false,
   ogImage = "/og-image.png"
 } = Astro.props;
 
@@ -64,7 +66,7 @@ const canonicalUrl = new URL(Astro.url.pathname, siteUrl).href;
       <slot />
     </main>
 
-    <Footer showTrialData={showTrialData} />
+    <Footer showTrialData={showTrialData} hubFooter={hubFooter} />
 
     <script is:inline>
       (() => {

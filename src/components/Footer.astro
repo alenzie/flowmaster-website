@@ -1,6 +1,6 @@
 ---
-interface Props { showTrialData?: boolean; }
-const { showTrialData = true } = Astro.props;
+interface Props { showTrialData?: boolean; hubFooter?: boolean; }
+const { showTrialData = true, hubFooter = false } = Astro.props;
 
 const productLinks = [
   { href: '/download', label: 'Download' },
@@ -61,6 +61,15 @@ const contactLinks = [
         ))}
       </ul>
     </nav>
+    {hubFooter && <nav class="foot-col hub-policies" aria-label="Pack hub policies">
+      <h2 class="label">Pack hub policies</h2>
+      <ul>
+        <li><a href="/packs/rules/">Community rules</a></li>
+        <li><a href="/packs/takedown/">Copyright and takedown</a></li>
+        <li><a href="/packs/privacy/">Hub privacy</a></li>
+        <li><a href="/packs/age/">Age notice</a></li>
+      </ul>
+    </nav>}
   </div>
 
 </footer>
@@ -95,6 +104,7 @@ const contactLinks = [
 
 
   .foot-contact { grid-column: 1 / -1; }
+  .hub-policies { grid-column: 1 / -1; }
 
   @media (min-width: 820px) {
     .foot-inner { grid-template-columns: minmax(0, 1.7fr) repeat(3, minmax(0, 1fr)); }

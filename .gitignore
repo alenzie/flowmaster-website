@@ -40,3 +40,6 @@ mobilemock/
 
 # ── Stray files ───────────────────────────────────────────────────────────────
 url.txt
+
+# Vercel adapter build output
+.vercel/

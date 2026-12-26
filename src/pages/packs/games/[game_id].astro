@@ -1,0 +1,42 @@
+---
+export const prerender = false;
+import HubLayout from '../../../layouts/HubLayout.astro';
+import HubClosed from '../../../components/hub/HubClosed.astro';
+import PackCards from '../../../components/hub/PackCards.astro';
+import { getHubState, hubIsClosed, hubResponseHeaders, type HubState } from '../../../lib/hub/state';
+import { isGameId, listGames, listPacks } from '../../../lib/hub/api';
+import { errorWording, nonAffiliation, words } from '../../../lib/hub/wording';
+
+const id = Astro.params.game_id;
+const invalid = !isGameId(id);
+const hub: HubState = invalid
+  ? { state: 'not_open', waiting: 'invalid_path', retryAfter: null, limits: null } : await getHubState();
+const closed = !invalid && hubIsClosed(hub);
+const games = invalid || closed ? null : await listGames();
+const game = games?.ok ? games.data.find(game => game.game_id === id) : null;
+const missing = invalid || (games?.ok === true && !game);
+hubResponseHeaders(Astro.response, hub, missing);
+if (games && !games.ok) {
+  Astro.response.status = 503;
+  Astro.response.headers.set('Cache-Control', 'no-store');
+}
+const packs = game ? await listPacks({ game: game.game_id, cursor: Astro.url.searchParams.get('cursor') }) : null;
+const next = packs?.ok ? packs.data.next_cursor : null;
+---
+<HubLayout title={game?.display_name ?? 'Game packs'} hub={hub} noindex={closed || missing || !!(games && !games.ok)}>
+  {missing ? <><h1>Game packs</h1><p>{words.gameMissing}</p><p><a href="/packs/">Pack hub</a></p></>
+    : closed ? <HubClosed hub={hub} />
+    : !game ? <><h1>Game packs</h1><p role="alert" class="hub-error">{errorWording(games && !games.ok ? games.code : 'internal_error')}</p></>
+    : <>
+      <h1>{game.display_name}</h1>
+      <p>{nonAffiliation(game)}</p>
+      {hub.state === 'read_only' && <p class="hub-maintenance">{words.read_only}</p>}
+      <p><a href="/packs/">All games and packs</a></p>
+      <section aria-label={`Packs for ${game.display_name}`}>
+        {packs?.ok ? packs.data.items.length > 0
+          ? <PackCards items={packs.data.items} games={games?.ok ? games.data : []} /> : <p>{words.emptyGame}</p>
+          : <p role="alert" class="hub-error">{packs && !packs.ok && packs.status === 400 ? errorWording(packs.code) : words.packsError}</p>}
+        {next !== null && <nav aria-label="Pack pagination"><a href={`?cursor=${encodeURIComponent(next)}`}>More packs</a></nav>}
+      </section>
+    </>}
+</HubLayout>
