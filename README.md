@@ -2,7 +2,7 @@
 
 Public marketing and distribution site for [FlowMaster](https://flowmaster.live) — an OBS recording automation tool built by Alenzie. Handles feature showcase, account and release email preferences, beta invite validation, scout ambassador signups, and static Premium return pages.
 
-Built with **Astro 5** + **Tailwind CSS v4**, deployed to **GitHub Pages** via GitHub Actions.
+Built with **Astro 5** + **Tailwind CSS v4**, deployed to **Vercel**, which builds `main`.
 
 ---
 
@@ -10,12 +10,12 @@ Built with **Astro 5** + **Tailwind CSS v4**, deployed to **GitHub Pages** via G
 
 | Layer | Technology |
 |---|---|
-| Framework | Astro 5 (static site generation) |
+| Framework | Astro 5 (static pages; the pack hub pages render on the server) |
 | Styling | Tailwind CSS v4 |
 | Backend / DB | fm-api on Railway (server code in `flowmastersuite`) |
 | Payments | Stripe portal sign-in link; static Premium return pages |
-| Deployment | GitHub Pages |
-| CI/CD | GitHub Actions (`.github/workflows/deploy.yml`) |
+| Deployment | Vercel |
+| CI/CD | Vercel Git integration on `main` |
 
 ---
 
@@ -58,7 +58,7 @@ npm run dev
 | Command | Action |
 |---|---|
 | `npm run dev` | Start dev server at `localhost:4321` |
-| `npm run build` | Build production site to `./dist/` |
+| `npm run build` | Build production site to `./.vercel/output/` |
 | `npm run preview` | Preview production build locally |
 | `npm run astro check` | Run TypeScript + Astro diagnostics |
 
@@ -76,7 +76,7 @@ The API and sign-in code reads public configuration from `src/data/backend.json`
 flowmaster-site/
 ├── .github/
 │   └── workflows/
-│       └── deploy.yml          # GitHub Pages deployment
+│       └── deploy.yml          # Manual GitHub Pages fallback (static builds only)
 ├── public/
 │   ├── CNAME                   # Custom domain: flowmaster.live
 │   ├── favicon.ico / favicon.svg
@@ -147,7 +147,7 @@ flowmaster-site/
 
 ## Backend / API Integration
 
-The site calls **fm-api** at `https://api.flowmaster.live/functions/v1`; server code lives in `flowmastersuite`. Requests send the public `apikey`; signed-in account requests also send the WorkOS bearer token.
+The site calls **fm-api** at the `apiUrl` in `src/data/backend.json` (the Railway address until `api.flowmaster.live` exists); server code lives in `flowmastersuite`. Requests send the public `apikey`; signed-in account requests also send the WorkOS bearer token.
 
 | Route | When | Purpose |
 |---|---|---|
@@ -164,11 +164,11 @@ Run `node scripts/verify-website-pack.mjs` for two isolated builds and intercept
 
 ## Deployment
 
-Pushes to `main` automatically trigger a GitHub Actions build and deploy to GitHub Pages. The live site is served at [flowmaster.live](https://flowmaster.live) via the `public/CNAME` file.
+Vercel builds and deploys every push to `main`. The site is served at [flowmaster.live](https://flowmaster.live) once its DNS points at Vercel.
 
-To deploy manually, trigger the workflow from the **Actions** tab in GitHub.
+The last GitHub Pages deployment stays in place, so pointing DNS back at GitHub restores the old static site. `.github/workflows/deploy.yml` no longer runs on push, and it refuses a build that has no `dist/index.html`.
 
-The workflow file is at `.github/workflows/deploy.yml`.
+The desktop app's update feed is a GitHub release asset in this repository, not a page of this site. Hosting and DNS changes do not affect it.
 
 ---
 

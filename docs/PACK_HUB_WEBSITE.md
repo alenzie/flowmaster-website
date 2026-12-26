@@ -25,10 +25,12 @@ email, phone, registrationNumber, registrationDate) and rebuild to clear this
 guard; API readiness is still required. The takedown page hides an incomplete
 agent block. A dark build succeeds and reports that the policy guard is closed.
 
-Owner configuration: confirm apiUrl and replace publishableKey, workosClientId,
-workosAuthDomain and stripePortalLoginUrl in src/data/backend.json; confirm
-emailReady for the release. workosAuthDomain also supplies the AuthKit origin in
-the hub CSP. Update policyDates.*.updated and policyDates.*.version in
+Owner configuration in src/data/backend.json: publishableKey and workosClientId are
+the production values. apiUrl is the Railway address; change it when api.flowmaster.live
+exists. workosAuthDomain is api.workos.com, the WorkOS default, because no custom
+Authentication API domain has been set up: a browser that blocks third-party cookies
+signs the person out on reload. Replace it when that domain exists. stripePortalLoginUrl
+is still a placeholder. workosAuthDomain also supplies the AuthKit origin in the hub CSP. Update policyDates.*.updated and policyDates.*.version in
 src/data/pack-hub-policy.json when approving policies; rulesVersion is the rules
 acceptance version and should match policyDates.rules.version.
 
@@ -38,7 +40,7 @@ update the pin only with the corresponding contract review. It also reports the
 policy guard. HUB_API.md §3.1 returns games as a bare GameCard[], not a page envelope.
 
 The Vercel adapter changes deployable output from dist/ to .vercel/output.
-The GitHub Pages workflow still uploads dist/ and cannot deploy this branch;
+The GitHub Pages workflow is manual only and refuses this build;
 the site moves to Vercel under OWNER-PACK-HUB-VERCEL-PROJECT.
 vercel.json sets no-store/noindex for age/submit/mine and security headers for
 /packs/(.*). SSR routes own their cache headers; HubLayout owns the CSP.
