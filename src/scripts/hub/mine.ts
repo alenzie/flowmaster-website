@@ -81,7 +81,7 @@ async function start() {
       if (row.withdrawn_kind === 'author' && row.version_revision !== null) action(li, 'Restore', 'Restore this version so it can be downloaded again?', { operation: 'version_restore_own', pack_id: row.pack_id, version: row.pack_version, expected_revision: row.version_revision });
       else if (row.withdrawn_kind !== 'author') {
         li.append(paragraph(words.withdrawnResponse));
-        const link = document.createElement('a'); link.href = '/packs/takedown/'; link.textContent = 'Copyright and takedown'; li.append(link);
+        const link = document.createElement('a'); link.href = '/packs/takedown/#uploaders'; link.textContent = 'Copyright and takedown'; li.append(link);
       }
     }
     return li;

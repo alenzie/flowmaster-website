@@ -8,6 +8,8 @@
 .hub-shell a:hover { color: var(--yellow); }
 .hub-shell ul { padding-left: 1.3rem; }
 .hub-shell li { margin-block: .75rem; }
+.hub-policy ol { list-style: decimal; padding-left: 1.5rem; }
+.hub-policy ul { list-style: disc; }
 .hub-shell .hub-cards { list-style: none; padding: 0; display: grid; gap: 1.25rem; }
 .hub-card, .hub-trust, .hub-shell form { padding: clamp(1rem, 3vw, 1.6rem); border: 1px solid var(--rule-strong); border-radius: .4rem; background: var(--ground-2); }
 .hub-card h2 { font-stretch: 100%; text-transform: none; font-size: 1.5rem; }

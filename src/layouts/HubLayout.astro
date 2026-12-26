@@ -4,7 +4,7 @@ import { config, isSet } from '../lib/backend';
 import type { HubState } from '../lib/hub/state';
 import '../styles/hub.css';
 
-interface Props { title: string; hub: HubState; noindex?: boolean; }
+interface Props { title: string; hub?: HubState; noindex?: boolean; }
 const { title, hub, noindex = false } = Astro.props;
 let authOrigin = '';
 if (isSet(config.workosAuthDomain)) {
@@ -15,7 +15,7 @@ Astro.response.headers.set('Content-Security-Policy', csp);
 ---
 <BaseLayout title={title} description="Community packs for Flowmaster." noindex={noindex} hubFooter>
   <meta slot="head" http-equiv="Content-Security-Policy" content={csp} />
-  <div class="wrap hub-shell" data-hub-state={hub.state} data-hub-waiting={hub.waiting ?? ''}>
+  <div class="wrap hub-shell" data-hub-state={hub?.state} data-hub-waiting={hub?.waiting}>
     <slot />
     <p id="hub-status" class="hub-status" role="status" aria-live="polite" aria-atomic="true"></p>
   </div>
