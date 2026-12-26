@@ -10,13 +10,14 @@ import { getTransformedRoutes } from '@vercel/routing-utils';
 
 const configured = process.argv.includes('--configured');
 const root = new URL('../', import.meta.url);
+const backend = JSON.parse(readFileSync(new URL('src/data/backend.json', root), 'utf8'));
 const output = new URL('.vercel/output/functions/_render.func/', root);
 if (configured) registerHooks({
   load(url, context, next) {
     const result = next(url, context);
     if (!url.startsWith(output.href) || !url.endsWith('.mjs')) return result;
     const source = result.source == null ? '' : result.source.toString();
-    return { ...result, source: source.replaceAll('"PLACEHOLDER_FM_PUBLISHABLE_KEY"', '"test-publishable-key"').replace(/"\{\{OWNER:[^"\n]+\}\}"/g, '"Owner supplied"') };
+    return { ...result, source: source.replace(/"\{\{OWNER:[^"\n]+\}\}"/g, '"Owner supplied"') };
   },
 });
 const { default: handler } = await import(new URL('dist/server/entry.mjs', output));
@@ -38,7 +39,8 @@ function descendants(node) {
 }
 globalThis.fetch = async (url, init) => {
   calls.push(url);
-  assert.equal(init.headers.apikey, 'test-publishable-key');
+  assert.equal(init.headers.apikey, backend.publishableKey);
+  assert.equal(new URL(url).origin, new URL(backend.apiUrl).origin);
   const path = new URL(url).pathname;
   if (path.endsWith('/meta')) return mode === 'closed' ? json({ error: 'not_configured' }, 503) : mode === 'read_only' ? json({ error: 'maintenance' }, 503) : json(meta);
   if (path.endsWith('/games')) return json(mode === 'missing' ? [] : [game]);
@@ -69,16 +71,19 @@ try {
     assert.equal(calls.length, 0);
   }
   if (!configured) {
-    for (const path of ['/packs/', '/packs/games/sample-game/', `/packs/${id}/`, `/packs/report/?pack=${id}`]) {
+    // The API reports not configured today; the open answer proves the policy guard alone also keeps the hub closed.
+    for (const [answer, waiting] of [['closed', 'go_live_prerequisites'], ['open', 'policy_incomplete']]) for (const path of ['/packs/', '/packs/games/sample-game/', `/packs/${id}/`, `/packs/report/?pack=${id}`]) {
+      mode = answer;
+      calls = [];
       const page = await render(path);
       assert.equal(page.status, 503);
       assert.equal(page.headers.get('Cache-Control'), path.startsWith('/packs/report/') ? 'private, no-store' : 'no-store');
       assert.equal(page.headers.get('Retry-After'), '300');
       assert.match(page.html, /name="robots" content="noindex,nofollow"/);
-      assert.match(page.html, /data-hub-waiting="site_config_incomplete"/);
+      assert.ok(page.html.includes(`data-hub-waiting="${waiting}"`));
+      assert.ok(calls.length > 0 && calls.every(url => new URL(url).pathname.endsWith('/pack-hub/meta')));
       assert.doesNotMatch(page.html, /<form|Sign in to rate/);
     }
-    assert.equal(calls.length, 0);
     for (const page of ['age', 'mine', 'submit']) {
       const html = readFileSync(new URL(`.vercel/output/static/packs/${page}/index.html`, root), 'utf8');
       assert.match(html, /name="robots" content="noindex,nofollow"/);
@@ -103,7 +108,7 @@ try {
       const page = await render(path);
       assert.equal(page.status, 200);
       assert.equal(page.headers.get('Cache-Control'), 'public, s-maxage=60');
-      assert.match(page.headers.get('Content-Security-Policy'), /connect-src.*https:\/\/api.flowmaster.live/);
+      assert.ok(page.headers.get('Content-Security-Policy').includes(new URL(backend.apiUrl).origin));
       assert.match(page.html, /Not affiliated with, sponsored by, or endorsed by Sample publisher\./);
       assert.match(page.html, /Author-tested \(author-declared\)/);
       const nodes = descendants(parse(page.html));

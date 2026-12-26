@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, readdir } from 'node:fs/promises';
+import { cp, mkdtemp, mkdir, readFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,11 +11,12 @@ console.log(`Screenshots: ${out}`);
 const checks = [];
 const failures = [];
 const site = 'https://flowmaster.live';
-const api = 'https://api.flowmaster.live';
 const auth = 'https://auth.flowmaster.live';
 const uuid = '12345678-1234-1234-1234-123456789abc';
 const portal = 'https://billing.stripe.com/p/login/test_fixture';
 const config = JSON.parse(await readFile('src/data/backend.json', 'utf8'));
+const api = new URL(config.apiUrl).origin;
+const placeholder = { ...config, publishableKey: 'PLACEHOLDER_TEST', workosClientId: 'PLACEHOLDER_TEST', workosAuthDomain: 'PLACEHOLDER_TEST', stripePortalLoginUrl: 'PLACEHOLDER_TEST' };
 const fixture = { ...config, publishableKey: 'test_publishable_key', workosClientId: 'client_test', workosAuthDomain: 'auth.flowmaster.live', stripePortalLoginUrl: portal };
 const tokenFor = seconds => `${Buffer.from('{"alg":"none"}').toString('base64url')}.${Buffer.from(JSON.stringify({ sid: 'session_test', iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + seconds })).toString('base64url')}.fixture`;
 const identity = { id: uuid, email: 'fixture@example.test', email_verified: true, expires_at: null };
@@ -36,13 +37,17 @@ async function check(name, run) {
   catch (error) { failures.push({ name, error: error.message }); console.log(`FAIL ${Date.now() - started}ms ${name}: ${error.message}`); }
 }
 for (const mode of ['placeholders', 'fixture']) {
-  dirs[mode] = await mkdtemp(path.join(tmpdir(), `website-pack-${mode}-`));
-  try { await build({ root: fileURLToPath(new URL('../', import.meta.url)), outDir: dirs[mode], logLevel: 'error',
-    vite: { plugins: mode === 'fixture' ? [{ name: 'website-pack-fixture', enforce: 'pre',
+  // Inside the repository, so prerendering the Vercel server bundle can resolve its packages.
+  await mkdir('node_modules/.cache', { recursive: true });
+  const buildDir = await mkdtemp(path.resolve('node_modules/.cache', `website-pack-${mode}-`));
+  dirs[mode] = path.join(buildDir, 'static');
+  try { await build({ root: fileURLToPath(new URL('../', import.meta.url)), outDir: buildDir, logLevel: 'error',
+    vite: { plugins: [{ name: 'website-pack-fixture', enforce: 'pre',
       transform(source, id) {
-        if (id.split('?')[0].endsWith('/src/data/backend.json')) return { code: JSON.stringify(fixture), map: null };
-      } }] : [] },
+        if (id.split('?')[0].endsWith('/src/data/backend.json')) return { code: JSON.stringify(mode === 'fixture' ? fixture : placeholder), map: null };
+      } }] },
   });
+  await cp('.vercel/output/static', dirs[mode], { recursive: true });
   checks.push(`${mode}: build`);
   } catch (error) {
     console.log(JSON.stringify({ passed: checks, failures: [{ name: `${mode}: build`, error: error.message }], outDir: out, browserRun: false }));

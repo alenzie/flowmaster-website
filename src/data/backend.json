@@ -1,8 +1,8 @@
 {
-  "apiUrl": "https://api.flowmaster.live",
-  "publishableKey": "PLACEHOLDER_FM_PUBLISHABLE_KEY",
-  "workosClientId": "PLACEHOLDER_WORKOS_CLIENT_ID",
-  "workosAuthDomain": "PLACEHOLDER_WORKOS_AUTH_DOMAIN",
+  "apiUrl": "https://fm-api-production-f39ffa29.up.railway.app",
+  "publishableKey": "sb_publishable_JIE_SSzJwTZdfIpGuBYHdw_ZOkqQyhT",
+  "workosClientId": "client_01MARY1SF0R4TQN08KB704CMFJ",
+  "workosAuthDomain": "api.workos.com",
   "stripePortalLoginUrl": "PLACEHOLDER_STRIPE_PORTAL_LOGIN_URL",
   "emailReady": true
 }
