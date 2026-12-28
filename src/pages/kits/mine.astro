@@ -2,14 +2,15 @@
 export const prerender = true;
 import HubBrowserShell from '../../components/hub/HubBrowserShell.astro';
 ---
-<HubBrowserShell title="My packs">
-  <h1 tabindex="-1" id="mine-title">My packs</h1>
-  <div id="hub-signed-out" hidden><p><a id="hub-signin" href="/packs/age/?next=%2Fpacks%2Fmine%2F">Sign in to see My packs</a></p></div>
+<HubBrowserShell title="My kits">
+  <h1 tabindex="-1" id="mine-title">My kits</h1>
+  <div id="hub-signed-out" hidden><p><a id="hub-signin" href="/kits/age/?next=%2Fkits%2Fmine%2F">Sign in to see My kits</a></p></div>
   <div id="mine-content" hidden>
     <p id="mine-error" class="hub-error" role="alert" tabindex="-1"></p>
-    <p id="mine-loading">Loading your packs</p>
+    <p id="mine-profile" hidden><span id="mine-profile-text"></span> <a href="/kits/profile">Edit your profile</a></p>
+    <p id="mine-loading">Loading your kits</p>
     <ul id="mine-packs" class="hub-cards" aria-label="Your submissions"></ul>
-    <p id="mine-empty" hidden>You haven't uploaded a pack yet. <a href="/packs/submit">Submit a pack</a></p>
+    <p id="mine-empty" hidden>You haven't uploaded a kit yet. <a href="/kits/submit">Submit a kit</a></p>
     <section aria-labelledby="mine-comments-title">
       <h2 id="mine-comments-title">My comments</h2>
       <p id="comments-loading">Loading your comments</p>

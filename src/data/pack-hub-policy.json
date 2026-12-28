@@ -7,10 +7,10 @@
     "registrationNumber": "{{OWNER: designated agent registration reference}}",
     "registrationDate": "{{OWNER: designated agent registration date}}"
   },
-  "rulesVersion": 1,
+  "rulesVersion": 2,
   "policyDates": {
-    "rules": { "updated": "2026-12-25", "version": 1 },
-    "takedown": { "updated": "2026-12-25", "version": 1 },
-    "privacy": { "updated": "2026-12-25", "version": 1 }
+    "rules": { "updated": "2026-12-28", "version": 2 },
+    "takedown": { "updated": "2026-12-28", "version": 2 },
+    "privacy": { "updated": "2026-12-28", "version": 2 }
   }
 }

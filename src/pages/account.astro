@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import ReleasePreferences from '../components/ReleasePreferences.astro';
+import AccountCreator from '../components/hub/AccountCreator.astro';
 import { config, signInReady } from '../lib/backend';
 ---
 <BaseLayout title="Your Flowmaster account" description="Sign in or create a free Flowmaster account. Paid upgrades are unavailable.">
@@ -21,6 +22,7 @@ import { config, signInReady } from '../lib/backend';
           <a id="account-download" href="/download" hidden>Download details →</a>
           <button id="account-retry" type="button" hidden>Try again</button>
           <ReleasePreferences />
+          <AccountCreator />
           <button id="account-signout" type="button">Sign out of this browser</button>
         </div>
       </>}
@@ -47,6 +49,8 @@ import { config, signInReady } from '../lib/backend';
     }
     await customElements.whenDefined('release-preferences');
     const preferences = $('release-preferences') as HTMLElement & { setClient(client: AccountClient | null): void };
+    await customElements.whenDefined('creator-account');
+    const creator = document.querySelector('creator-account') as HTMLElement & { setClient(client: AccountClient | null): void };
     const signin = $('account-signin') as HTMLButtonElement;
     const signup = $('account-signup') as HTMLButtonElement;
     const retry = $('account-retry') as HTMLButtonElement;
@@ -55,7 +59,7 @@ import { config, signInReady } from '../lib/backend';
     let unverified = false;
     const buttons = (busy: boolean) => { signin.disabled = busy || !client; signup.disabled = busy || !client || !config.emailReady; };
     function show(result: IdentityResult, text = '') {
-      preferences.setClient(null);
+      preferences.setClient(null); creator.setClient(null);
       const signedIn = result.status !== 'signed_out';
       $('account-options').hidden = signedIn;
       $('account-signed-in').hidden = !signedIn;
@@ -71,7 +75,7 @@ import { config, signInReady } from '../lib/backend';
       retry.disabled = false; retry.textContent = unverified ? 'Check again' : 'Try again';
       $('account-title').textContent = result.status === 'signed_out' ? 'Sign in' : result.status === 'maintenance' ? 'Maintenance' : result.status === 'unavailable' ? 'Account unavailable' : verified ? 'You’re signed in' : 'Verify your email';
       message(text || (result.status === 'maintenance' ? 'Accounts are in maintenance. Please try again shortly.' : result.status === 'unavailable' ? 'We couldn’t reach the account service. Please try again.' : result.status === 'ok' ? verified ? 'Your account is ready. Open Flowmaster and sign in with this account.' : 'Check your inbox for the verification email, then come back and select Check again.' : ''));
-      if (verified) preferences.setClient(client);
+      if (verified) { preferences.setClient(client); creator.setClient(client); }
       buttons(false);
     }
     const { openClient, readIdentity } = await import('../lib/account');

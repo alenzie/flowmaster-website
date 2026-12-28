@@ -1,0 +1,32 @@
+---
+export const prerender = true;
+import HubLayout from '../../layouts/HubLayout.astro';
+import policy from '../../data/pack-hub-policy.json';
+import { profileWords } from '../../lib/hub/wording';
+const { updated } = policy.policyDates.rules;
+---
+<HubLayout title="Kit hub community rules">
+  <article class="hub-policy">
+    <h1>Community rules</h1>
+    <p class="hub-trust">Draft — not yet in effect.</p>
+    <p>Last updated <time datetime={updated}>{updated}</time> · Version {policy.rulesVersion}</p>
+    <ol>
+      <li>Share only kits you made or have permission to share.</li>
+      <li>Do not include other people's names or personal information in crops.</li>
+      <li>Do not upload malicious files.</li>
+      <li>Do not harass others or post hate or spam in comments.</li>
+      <li>Do not include sound or audio content in this version.</li>
+      <li>Only post edits you have the right to share, check music and other people's content, and tell the platform when a video contains realistic altered or synthetic material.</li>
+      <li>Do not impersonate Flowmaster or a game publisher.</li>
+      <li>Flowmaster may refuse, hide or remove any kit or comment and may ban an account.</li>
+      <li>Repeat copyright infringers are permanently banned.</li>
+      <li>You must be 13 or older.</li>
+      <li>Everything on your creator profile is public. Do not put your real name, school, town, age or phone number on it, or anyone else's.</li>
+      <li>Do not pretend to be another creator or person. Link only to your own accounts.</li>
+      <li>No slurs, hate or profanity in a handle, bio or link name, however it is spelled. Such text is refused or held for review.</li>
+      <li>Every new avatar is reviewed before it appears. Use a picture you have the right to use.</li>
+    </ol>
+    <p><strong>Verified:</strong> {profileWords.verifiedMeaning}</p>
+    <p>Kits on this site are made by the community. Flowmaster is not affiliated with, sponsored by, or endorsed by any game or game publisher.</p>
+  </article>
+</HubLayout>

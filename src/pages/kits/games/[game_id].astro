@@ -23,20 +23,20 @@ if (games && !games.ok) {
 const packs = game ? await listPacks({ game: game.game_id, cursor: Astro.url.searchParams.get('cursor') }) : null;
 const next = packs?.ok ? packs.data.next_cursor : null;
 ---
-<HubLayout title={game?.display_name ?? 'Game packs'} hub={hub} noindex={closed || missing || !!(games && !games.ok)}>
-  {missing ? <><h1>Game packs</h1><p>{words.gameMissing}</p><p><a href="/packs/">Pack hub</a></p></>
+<HubLayout title={game?.display_name ?? 'Game kits'} hub={hub} noindex={closed || missing || !!(games && !games.ok)}>
+  {missing ? <><h1>Game kits</h1><p>{words.gameMissing}</p><p><a href="/kits/">Kit hub</a></p></>
     : closed ? <HubClosed hub={hub} />
-    : !game ? <><h1>Game packs</h1><p role="alert" class="hub-error">{errorWording(games && !games.ok ? games.code : 'internal_error')}</p></>
+    : !game ? <><h1>Game kits</h1><p role="alert" class="hub-error">{errorWording(games && !games.ok ? games.code : 'internal_error')}</p></>
     : <>
       <h1>{game.display_name}</h1>
       <p>{nonAffiliation(game)}</p>
       {hub.state === 'read_only' && <p class="hub-maintenance">{words.read_only}</p>}
-      <p><a href="/packs/">All games and packs</a></p>
-      <section aria-label={`Packs for ${game.display_name}`}>
+      <p><a href="/kits/">All games and kits</a></p>
+      <section aria-label={`Kits for ${game.display_name}`}>
         {packs?.ok ? packs.data.items.length > 0
           ? <PackCards items={packs.data.items} games={games?.ok ? games.data : []} /> : <p>{words.emptyGame}</p>
           : <p role="alert" class="hub-error">{packs && !packs.ok && packs.status === 400 ? errorWording(packs.code) : words.packsError}</p>}
-        {next !== null && <nav aria-label="Pack pagination"><a href={`?cursor=${encodeURIComponent(next)}`}>More packs</a></nav>}
+        {next !== null && <nav aria-label="Kit pagination"><a href={`?cursor=${encodeURIComponent(next)}`}>More kits</a></nav>}
       </section>
     </>}
 </HubLayout>

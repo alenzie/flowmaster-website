@@ -11,7 +11,7 @@ export function closed(hub: HubState) {
   const shell = document.querySelector<HTMLElement>('[data-hub-state]')!;
   shell.dataset.hubState = hub.state; shell.dataset.hubWaiting = hub.waiting ?? '';
   const content = $('hub-content'); content.replaceChildren();
-  const heading = document.createElement('h1'); heading.textContent = 'Pack hub';
+  const heading = document.createElement('h1'); heading.textContent = 'Kit hub';
   const sentence = document.createElement('p'); sentence.textContent = stateWording(hub.state);
   const home = document.createElement('a'); home.href = '/'; home.textContent = 'Flowmaster home';
   content.append(heading, sentence);
@@ -20,7 +20,7 @@ export function closed(hub: HubState) {
   content.append(home); announce(sentence.textContent);
 }
 export async function browserPage(): Promise<HubState | null> {
-  announce('Checking the pack hub');
+  announce('Checking the kit hub');
   const hub = await getHubState();
   if (hubIsClosed(hub)) { closed(hub); return null; }
   const template = $<HTMLTemplateElement>('hub-page');

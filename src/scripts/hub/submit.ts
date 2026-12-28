@@ -69,7 +69,7 @@ async function start() {
     const missing = 'Not supplied by the hub for resumed uploads.';
     for (const [label, value] of [
       ['Title', upload.title], ['Game', upload.game_id ? games.get(upload.game_id)?.display_name ?? upload.game_id : missing],
-      ['Pack id', upload.pack_id], ['Version', upload.pack_version], ['Size', upload.size === null ? missing : formatSize(upload.size)],
+      ['Kit id', upload.pack_id], ['Version', upload.pack_version], ['Size', upload.size === null ? missing : formatSize(upload.size)],
       ['SHA-256', upload.sha256 ?? missing],
     ]) {
       const dt = document.createElement('dt'); dt.textContent = label;

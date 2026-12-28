@@ -1,14 +1,19 @@
 {
+  "redirects": [
+    { "source": "/packs{/}?", "destination": "/kits/", "permanent": false },
+    { "source": "/packs/:path*/", "destination": "/kits/:path*/", "permanent": false },
+    { "source": "/packs/:path*", "destination": "/kits/:path*", "permanent": false }
+  ],
   "headers": [
     {
-      "source": "/packs/:page(age|submit|mine){/}?",
+      "source": "/kits/:page(age|submit|mine|profile){/}?",
       "headers": [
         { "key": "Cache-Control", "value": "private, no-store" },
         { "key": "X-Robots-Tag", "value": "noindex" }
       ]
     },
     {
-      "source": "/packs/(.*)",
+      "source": "/kits/(.*)",
       "headers": [
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
         { "key": "X-Content-Type-Options", "value": "nosniff" }

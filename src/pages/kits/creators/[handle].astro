@@ -1,0 +1,80 @@
+---
+export const prerender = false;
+import HubLayout from '../../../layouts/HubLayout.astro';
+import HubClosed from '../../../components/hub/HubClosed.astro';
+import PackCards from '../../../components/hub/PackCards.astro';
+import Avatar from '../../../components/hub/Avatar.astro';
+import { getHubState, hubIsClosed, hubResponseHeaders, type HubState } from '../../../lib/hub/state';
+import { getCreatorByHandle, listCreatorItems, listGames } from '../../../lib/hub/api';
+import { handlePath, isHandle, platformLabel } from '../../../lib/hub/creator';
+import { hubAgeLink } from '../../../lib/hub/return';
+import { creatorCounts, errorWording, joinedLine, profileWords, words } from '../../../lib/hub/wording';
+
+const handle = Astro.params.handle;
+const invalid = !isHandle(handle);
+const hub: HubState = invalid
+  ? { state: 'not_open', waiting: 'invalid_path', retryAfter: null, limits: null } : await getHubState();
+const closed = !invalid && hubIsClosed(hub);
+const result = invalid || closed ? null : await getCreatorByHandle(handle);
+if (result?.ok && 'moved_to' in result.data) {
+  return new Response(null, { status: 307, headers: { Location: handlePath(result.data.moved_to.handle), 'Cache-Control': 'public, s-maxage=60' } });
+}
+const creator = result?.ok && !('moved_to' in result.data) ? result.data : null;
+const deleted = !!result && !result.ok && result.status === 410;
+const missing = invalid || (!!result && !result.ok && result.status === 404);
+hubResponseHeaders(Astro.response, hub, missing);
+if (result && !result.ok && !missing) {
+  Astro.response.status = deleted ? 410 : 503;
+  Astro.response.headers.set('Cache-Control', 'no-store');
+  if (result.retryAfter !== undefined) Astro.response.headers.set('Retry-After', String(result.retryAfter));
+}
+const [items, games] = creator
+  ? await Promise.all([listCreatorItems(creator.creator_id, Astro.url.searchParams.get('cursor')), listGames()]) : [null, null];
+const next = items?.ok ? items.data.next_cursor : null;
+const gameList = games?.ok ? games.data : [];
+---
+<HubLayout title={creator ? `@${creator.handle}` : 'Creator profile'} hub={hub} noindex={closed || missing || !creator}>
+  {closed ? <HubClosed hub={hub} />
+    : !creator ? <>
+      <h1>Creator profile</h1>
+      <p>{missing ? profileWords.missing : deleted ? profileWords.deleted : errorWording(result && !result.ok ? result.code : 'internal_error', result && !result.ok ? result : {})}</p>
+      <p><a href="/kits/">Kit hub</a></p>
+    </>
+    : <article class="hub-creator" data-accent={creator.accent} data-creator-id={creator.creator_id}>
+      <header class="hub-card hub-creator-head">
+        <Avatar sha256={creator.avatar?.sha256 ?? null} handle={creator.handle} size={96} />
+        <div class="hub-creator-about">
+          <h1>@{creator.handle}</h1>
+          {creator.verified && <p><span class="hub-pill">Verified</span> {profileWords.verifiedMeaning}</p>}
+          {creator.bio !== null && <p class="hub-text">{creator.bio}</p>}
+          {creator.links.length > 0 && <ul class="hub-links" aria-label="Elsewhere">
+            {creator.links.map(link => <li><a href={link.url} rel="nofollow ugc noopener noreferrer" target="_blank">{platformLabel(link.platform)} · {link.handle}</a></li>)}
+          </ul>}
+        </div>
+        <div class="hub-creator-side">
+          {creator.state === 'live' && <>
+            <a id="creator-signin" class="hub-button hub-accent" href={hubAgeLink(handlePath(creator.handle))}>Sign in to follow</a>
+            <button id="creator-follow" class="hub-accent" type="button" hidden>Follow</button>
+            <p id="creator-error" class="hub-error" role="alert"></p>
+          </>}
+          <p>{creatorCounts(creator.counts)}</p>
+          <p>{profileWords.followersPrivate}</p>
+        </div>
+      </header>
+      {hub.state === 'read_only' && <p class="hub-maintenance">{words.read_only}</p>}
+      {creator.follow_to_download && <p>{profileWords.gated(creator.handle)}</p>}
+      {creator.featured.length > 0 && <section aria-labelledby="featured-title">
+        <h2 id="featured-title">Featured kits</h2>
+        <PackCards items={creator.featured} games={gameList} />
+      </section>}
+      <section aria-labelledby="all-title">
+        <h2 id="all-title">All kits by @{creator.handle}</h2>
+        {items?.ok ? items.data.items.length > 0
+          ? <PackCards items={items.data.items} games={gameList} /> : <p>No kits published yet.</p>
+          : <p role="alert" class="hub-error">{items && !items.ok && items.status === 400 ? errorWording(items.code) : words.packsError}</p>}
+        {next !== null && <nav aria-label="Kit pagination"><a href={`${handlePath(creator.handle)}?cursor=${encodeURIComponent(next)}`}>More kits</a></nav>}
+      </section>
+      <p>{joinedLine(creator.joined)} · <a id="creator-report" href={`/kits/report/?creator=${creator.creator_id}`}>Report this profile</a></p>
+    </article>}
+</HubLayout>
+<script>import '../../../scripts/hub/creator';</script>
