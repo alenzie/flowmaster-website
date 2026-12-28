@@ -339,12 +339,13 @@ try {
       const button = { dataset: { gatedDownload: '1.2.3', followLabel: 'Follow @sample to download', fileLabel: '.fmdt (1 KiB)' }, disabled: true, textContent: '',
         addEventListener(_name, handler) { this.click = handler; } };
       const error = { textContent: '' };
-      const went = []; const calls = []; let answer = { ok: true, data: { ticket: 'c'.repeat(64), expires_in: 120 } };
+      const went = []; const calls = []; let answer = { ok: true, data: { ticket: 'c'.repeat(64), expires_in: 120 } }; let mine = null;
       Object.assign(globalThis, {
         document: { querySelectorAll: () => [button], querySelector: () => ({ dataset: { followCreator: creatorId } }), getElementById: () => error },
         location: { assign: url => went.push(url) },
         __hubAccountStub: async (_client, operation, fields) => {
           calls.push([operation, fields]);
+          if (operation === 'profile_get') return { ok: true, data: { profile: mine } };
           return operation === 'follow_state' ? { ok: true, data: { following: false } } : operation === 'follow_set' ? { ok: true, data: { following: true } } : answer;
         },
       });
@@ -353,12 +354,18 @@ try {
       await gatedDownloads(id, { getUser: () => ({}) }, () => false, () => {});
       assert.match(button.textContent, /^Follow @sample to download/);
       await button.click();
-      assert.deepEqual(calls.map(call => call[0]), ['follow_state', 'follow_set', 'download_ticket']);
+      assert.deepEqual(calls.map(call => call[0]), ['follow_state', 'profile_get', 'follow_set', 'download_ticket']);
       assert.deepEqual(went, [`https://hub.test/functions/v1/pack-hub/packs/${id}/download?v=1.2.3&t=${'c'.repeat(64)}`]);
       assert.match(button.textContent, /^Download/); checks++;
       answer = { ok: false, status: 403, code: 'follow_required' };
       await button.click();
       assert.equal(went.length, 1); assert.match(button.textContent, /^Follow/); assert.match(error.textContent, /Follow this creator/); checks++;
+      mine = { creator_id: creatorId }; answer = { ok: true, data: { ticket: 'd'.repeat(64), expires_in: 120 } }; calls.length = 0;
+      await gatedDownloads(id, { getUser: () => ({}) }, () => false, () => {});
+      assert.match(button.textContent, /^Download/);
+      await button.click();
+      assert.deepEqual(calls.map(call => call[0]), ['follow_state', 'profile_get', 'download_ticket']);
+      assert.equal(went.length, 2); checks++;
     } finally {
       for (const [key, descriptor] of Object.entries(saved)) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key]; }
     }

@@ -2,6 +2,7 @@ import type { AccountClient } from '../../lib/account';
 import { functionUrl } from '../../lib/backend';
 import { isPackVersion, isSha256 } from '../../data/pack-hub-contract';
 import { hubAccount } from '../../lib/hub/account';
+import { isObject } from '../../lib/hub/http';
 import { hubAgeLink } from '../../lib/hub/return';
 import { errorWording } from '../../lib/hub/wording';
 
@@ -23,9 +24,13 @@ export async function gatedDownloads(packId: string, client: AccountClient | nul
     return;
   }
   let following = false;
-  const state = await hubAccount(client, 'follow_state', { creator_id: creatorId });
+  const [state, mine] = await Promise.all([
+    hubAccount(client, 'follow_state', { creator_id: creatorId }), hubAccount(client, 'profile_get', {}),
+  ]);
   if (expired()) return;
-  if (state.ok) following = state.data.following === true;
+  // Your own kit needs no follow, so the button never asks you to follow yourself.
+  const own = mine.ok && isObject(mine.data.profile) && mine.data.profile.creator_id === creatorId;
+  following = own || (state.ok && state.data.following === true);
   let busy = false;
   const render = () => buttons.forEach(button => label(button, following));
   buttons.forEach(button => {
