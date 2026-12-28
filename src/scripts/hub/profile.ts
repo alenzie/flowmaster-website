@@ -61,8 +61,25 @@ async function start() {
     document.querySelectorAll<HTMLInputElement>('[name="accent"]').forEach(radio => { radio.checked = radio.value === filled!.accent; });
     input('show-count').checked = filled.showCount;
     input('follow-gate').checked = filled.followToDownload;
-    featuredBoxes().forEach(box => { box.checked = filled!.featured.includes(box.value); });
+    listFeatured();
     preview();
+  }
+
+  /** A featured kit the public list does not show (withdrawn, or past the pages read) keeps its own box, so a save never drops it unseen. */
+  function listFeatured() {
+    if (kits === null || !filled) return;
+    const unlisted = filled.featured.filter(id => !kits!.some(kit => kit.pack_id === id));
+    const rows = [
+      ...unlisted.map(id => [id, "A featured kit that isn't listed right now"]),
+      ...kits.map(kit => [kit.pack_id, `${kit.title} · ${kit.game_name}`]),
+    ];
+    $('featured-block').hidden = rows.length === 0;
+    $('featured-list').replaceChildren(...rows.map(([id, text]) => {
+      const label = document.createElement('label'); const box = document.createElement('input');
+      box.type = 'checkbox'; box.value = id; box.checked = filled!.featured.includes(id);
+      label.append(box, document.createTextNode(text));
+      return label;
+    }));
   }
 
   /** Everything except the edited fields, so a save elsewhere on the page keeps unsaved edits. */
@@ -119,13 +136,7 @@ async function start() {
       if (cursor === null) break;
     }
     kits = all;
-    $('featured-block').hidden = all.length === 0;
-    $('featured-list').replaceChildren(...all.map(kit => {
-      const label = document.createElement('label'); const box = document.createElement('input');
-      box.type = 'checkbox'; box.value = kit.pack_id; box.checked = !!profile?.featured.includes(kit.pack_id);
-      label.append(box, document.createTextNode(`${kit.title} · ${kit.game_name}`));
-      return label;
-    }));
+    listFeatured();
   }
 
   async function load(refill: boolean): Promise<boolean> {
