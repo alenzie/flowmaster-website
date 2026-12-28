@@ -182,7 +182,16 @@ async function start() {
   async function write(target: string, saving: string, work: () => Promise<void>) {
     if (!active || busy) return;
     busy = true; $(target).textContent = ''; announce(saving);
-    try { await work(); } catch { $(target).textContent = words.unknown; announce(''); } finally { busy = false; }
+    // The fields stay locked until the answer is in, so nothing typed meanwhile is lost to the refill.
+    const fields = [...document.querySelectorAll<HTMLFieldSetElement>('#profile-content fieldset')];
+    const was = fields.map(field => field.disabled);
+    fields.forEach(field => { field.disabled = true; });
+    try { await work(); } catch { $(target).textContent = words.unknown; announce(''); } finally {
+      busy = false;
+      // What the answer did wins (a close or a freeze locks them); otherwise each goes back to how it was.
+      if (active && !banned) fields.forEach(field => { field.disabled = close !== null; });
+      else if (active) fields.forEach((field, i) => { if (!field.closest('#close-form')) field.disabled = was[i]; });
+    }
   }
 
   $('handle-form').addEventListener('submit', event => {
