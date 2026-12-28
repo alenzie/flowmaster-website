@@ -25,6 +25,7 @@ async function start() {
 
   let profile: Profile | null = null;
   let close: CloseView | null = null;
+  let banned = false;
   let filled: ProfileForm | null = null;
   let kits: PackCard[] | null = null;
   let picture: ImageBitmap | null = null;
@@ -82,6 +83,27 @@ async function start() {
     }));
   }
 
+  function renderClose() {
+    $('close-banner').hidden = close === null;
+    if (close) {
+      $('close-status').textContent = close.state === 'finalizing' ? 'This account is being deleted.'
+        : `This account is closing. It is hidden now and will be deleted by ${formatDate(close.due_at)}.`;
+      $('close-cancel').hidden = !close.can_cancel;
+    }
+  }
+
+  /** A banned account cannot read or edit its profile, but it may still ask for deletion: only the close section stays. */
+  function closeOnly() {
+    banned = true; active = true;
+    $('profile-content').hidden = false;
+    $('handle-title').closest('section')!.hidden = true; $('profile-rest').hidden = true;
+    $('close-phrase').textContent = 'close my account';
+    renderClose();
+    const closing = close !== null;
+    $('close-form').querySelectorAll<HTMLFieldSetElement | HTMLButtonElement>('fieldset, button').forEach(el => { el.disabled = closing; });
+    $<HTMLButtonElement>('close-cancel').disabled = false;
+  }
+
   /** Everything except the edited fields, so a save elsewhere on the page keeps unsaved edits. */
   function render() {
     $('profile-content').hidden = false;
@@ -94,12 +116,7 @@ async function start() {
     input('handle-rules').required = rulesNeeded;
     $('close-phrase').textContent = profile?.handle ?? 'close my account';
 
-    $('close-banner').hidden = close === null;
-    if (close) {
-      $('close-status').textContent = close.state === 'finalizing' ? 'This account is being deleted.'
-        : `This account is closing. It is hidden now and will be deleted by ${formatDate(close.due_at)}.`;
-      $('close-cancel').hidden = !close.can_cancel;
-    }
+    renderClose();
     document.querySelectorAll<HTMLFieldSetElement>('#profile-content fieldset').forEach(field => { field.disabled = close !== null; });
 
     if (!profile) { show('handle-notice', rulesNeeded ? 'Choose a handle to create your public profile.' : null); return; }
@@ -142,7 +159,7 @@ async function start() {
   async function load(refill: boolean): Promise<boolean> {
     const result = await hubAccount(client!, 'profile_get', {});
     if (!active) return false;
-    if (!result.ok) { failure(result, 'profile-page-error'); return false; }
+    if (!result.ok) { failure(result, 'profile-page-error'); if (result.code === 'banned') closeOnly(); return false; }
     const value = result.data.profile;
     if (!(value === null || isProfile(value))) { $('profile-content').hidden = false; $('profile-page-error').textContent = words.unknown; return false; }
     const first = profile === null;
@@ -296,6 +313,7 @@ async function start() {
       if (!active) return;
       if (!result.ok) { failure(result, 'close-error'); return; }
       input('close-confirm').value = '';
+      if (banned) { close = isCloseView(result.data.close) ? result.data.close : null; closeOnly(); $('profile-title').focus(); announce('Your account is closing.'); return; }
       if (await load(false)) { $('profile-title').focus(); announce('Your account is closing.'); }
     });
   });
@@ -303,6 +321,7 @@ async function start() {
     const result = await hubAccount(client, 'close_cancel', {});
     if (!active) return;
     if (!result.ok) failure(result, 'profile-page-error');
+    else if (banned) { close = null; closeOnly(); announce('Your account stays open.'); }
     else if (await load(false)) announce('Your account stays open.');
   }));
 
