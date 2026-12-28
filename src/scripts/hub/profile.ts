@@ -190,7 +190,7 @@ async function start() {
       busy = false;
       // What the answer did wins (a close or a freeze locks them); otherwise each goes back to how it was.
       if (active && !banned) fields.forEach(field => { field.disabled = close !== null; });
-      else if (active) fields.forEach((field, i) => { if (!field.closest('#close-form')) field.disabled = was[i]; });
+      else if (active) fields.forEach((field, i) => { field.disabled = field.closest('#close-form') ? close !== null : was[i]; });
     }
   }
 
