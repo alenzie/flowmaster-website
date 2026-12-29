@@ -86,8 +86,8 @@ async function start() {
   function renderClose() {
     $('close-banner').hidden = close === null;
     if (close) {
-      $('close-status').textContent = close.state === 'finalizing' ? 'This account is being deleted.'
-        : `This account is closing. It is hidden now and will be deleted by ${formatDate(close.due_at)}.`;
+      $('close-status').textContent = close.state === 'finalizing' ? 'This creator account is being deleted.'
+        : `This creator account is closing. It is hidden now and will be deleted by ${formatDate(close.due_at)}.`;
       $('close-cancel').hidden = !close.can_cancel;
     }
   }

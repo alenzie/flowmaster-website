@@ -112,7 +112,7 @@ const errors: Record<string, string> = {
   auth_required: 'Please sign in again.',
   rules_outdated: 'Accept the current community rules first.',
   account_closing: 'This account is closing, so changes are paused.',
-  creator_deleted: "This creator's account was deleted.",
+  creator_deleted: 'This creator profile was closed.',
   follow_required: 'Follow this creator to download this kit.',
   own_profile: "That's your own profile.",
   follow_limit: "You've reached the follow limit. Try again later.",
