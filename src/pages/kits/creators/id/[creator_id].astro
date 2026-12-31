@@ -2,7 +2,7 @@
 export const prerender = false;
 import HubLayout from '../../../../layouts/HubLayout.astro';
 import HubClosed from '../../../../components/hub/HubClosed.astro';
-import { isUuid } from '../../../../data/pack-hub-contract';
+import { isUuid, shareCardFor } from '../../../../data/pack-hub-contract';
 import { getHubState, hubIsClosed, hubResponseHeaders, type HubState } from '../../../../lib/hub/state';
 import { getCreator } from '../../../../lib/hub/api';
 import { handlePath } from '../../../../lib/hub/creator';
@@ -26,7 +26,7 @@ if (result && !missing) {
   Astro.response.headers.set('Cache-Control', 'no-store');
 }
 ---
-<HubLayout title="Creator profile" hub={hub} noindex>
+<HubLayout title="Creator profile" hub={hub} noindex card={shareCardFor('creator', null)}>
   {closed ? <HubClosed hub={hub} /> : <>
     <h1>Creator profile</h1>
     <p>{missing ? profileWords.missing : deleted ? profileWords.deleted : errorWording(result && !result.ok ? result.code : 'internal_error')}</p>

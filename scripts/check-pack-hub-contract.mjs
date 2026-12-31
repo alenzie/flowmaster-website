@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 // Pin = flowmastersuite docs/build/PACK-HUB/WEBSITE_SPEC.md, "Contract pin" (supabase/functions/_shared/pack-hub-contract.ts). Never update without the corresponding contract review.
-const expected = '8bb8c7390175a50ff98cbbb3df73afedb96df127ddf936d71dccff3434cc206e';
+const expected = '4292aa15be187b258fc686e102ff291698d81d94929dade880b0ae028ea2cfbc';
 const root = new URL('../', import.meta.url);
 const actual = createHash('sha256').update(readFileSync(new URL('src/data/pack-hub-contract.ts', root))).digest('hex');
 const policy = JSON.parse(readFileSync(new URL('src/data/pack-hub-policy.json', root), 'utf8'));

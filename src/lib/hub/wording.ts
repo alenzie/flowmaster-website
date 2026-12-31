@@ -1,3 +1,4 @@
+import { finite } from './http';
 import {
   LIMITS, PACK_REJECT_REASONS, REPORT_REASONS,
   type AiAssistance, type GameCard, type MetaResponse, type PackRejectReason, type ReportReason,
@@ -26,6 +27,7 @@ export const words = {
   commentsError: "Comments can't be loaded right now.",
   packMissing: "This kit isn't available. It may have been withdrawn or never published.",
   gameMissing: "This game isn't listed.",
+  recipeMissing: "This recipe isn't available. It may have been withdrawn or never published.",
   emptyPacks: 'No kits have been published yet.',
   emptyGame: 'No kits have been published for this game yet.',
   emptyMine: "You haven't uploaded a kit yet.",
@@ -151,7 +153,7 @@ export const withdrawnWords: Record<WithdrawnKind, string> = {
 };
 const reportLabels: Record<ReportReason, string> = {
   copyright: 'Copyright', personal_info: 'Personal information', malicious: 'Malicious or harmful', harassment: 'Harassment',
-  spam: 'Spam', underage: 'Underage person', impersonation: 'Impersonation', other: 'Other',
+  spam: 'Spam', underage: 'Underage person', impersonation: 'Impersonation', child_safety: 'Child safety', other: 'Other',
 };
 export const reportReasons = REPORT_REASONS.map(code => ({ code, label: reportLabels[code] }));
 const transparencyLabels: Record<string, string> = {
@@ -180,6 +182,12 @@ export function creatorCounts(counts: { kits: number; followers: number | null; 
   const kits = count(counts.kits, 'kit');
   if (counts.followers_state === 'new') return `New creator · ${kits}`;
   return counts.followers_state === 'shown' && counts.followers !== null ? `${count(counts.followers, 'follower')} · ${kits}` : kits;
+}
+const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+/** The hub already coarsens the number. Anything else it sends says nothing. */
+export function useCount(uses: unknown, state: unknown, noun: 'kit' | 'recipe'): string | null {
+  if (state === 'new') return `New ${noun}`;
+  return state === 'shown' && finite(uses) && uses > 0 ? `about ${compact.format(uses).toLowerCase()} uses` : null;
 }
 export const joinedLine = (joined: string): string => {
   const date = new Date(`${joined}-01T00:00:00Z`);

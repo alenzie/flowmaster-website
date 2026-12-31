@@ -15,6 +15,11 @@ const MIB = 1024 * 1024;
 export const LIMITS = {
   /** A pack's own size ceiling (also the SQL CHECK on `fm_hub_submissions.size_bytes`). */
   max_pack_bytes: 25 * MIB,
+  /** A public use count below this is `null` / `"new"`; the exact number is for the admin read only. */
+  use_count_new_under: 5,
+  /** Share-card text, in code points. */
+  share_title_max: 70,
+  share_description_max: 200,
   /** The upload route's request cap: the pack plus slack for framing. */
   max_upload_request_bytes: 26 * MIB,
   /** Concurrent byte-streams (`GET /bytes` + `POST /transfers`) per process. */
@@ -51,8 +56,20 @@ export const LIMITS = {
   handle_reserve_days: 90,
   /** A follower count under this is never sent. */
   follower_new_under: 5,
-  /** The rules version a profile must have accepted before it may write a bio, a link or an avatar. */
-  profile_rules_version: 2,
+  /** The rules version a profile must have accepted before it may write a bio, a link or an avatar, send a friend
+   *  request or send a message. */
+  profile_rules_version: 3,
+  // ── friends and messages ──
+  dm_text_max: 2000,
+  /** While a message request is unaccepted. */
+  dm_request_text_max: 1000,
+  dm_request_messages_max: 3,
+  dm_unsend_seconds: 900,
+  friends_max: 500,
+  // ── recipe listings ──
+  recipe_file_bytes_max: 512 * 1024,
+  recipe_sends_per_day: 5,
+  recipe_reject_cooldown_seconds: 900,
 } as const;
 
 /** The SemVer 2.0 rule the Rust validator and the SQL CHECK both use (≤ 64 chars). Keep the three identical. */
@@ -186,6 +203,25 @@ export const SQL_ERROR_STATUS = {
   legal_hold: 409,
   close_incomplete: 409,
   identity_live: 409,
+  cannot_message: 403,
+  muted: 403,
+  blocked_by_you: 409,
+  request_pending: 409,
+  accept_required: 409,
+  cannot_accept: 409,
+  pending_limit: 409,
+  friend_limit: 409,
+  block_limit: 409,
+  unsend_expired: 409,
+  idempotency_conflict: 409,
+  child_safety_open: 409,
+  renewal_used: 409,
+  export_not_allowed: 409,
+  export_too_large: 409,
+  premium_required: 402,
+  recipe_mismatch: 409,
+  game_required: 409,
+  parent_unavailable: 409,
 } as const;
 export type SqlErrorCode = keyof typeof SQL_ERROR_STATUS;
 
@@ -205,6 +241,8 @@ export const HTTP_ERROR_STATUS = {
   auth_required: 401,
   avatar_bad_pixels: 400,
   avatar_too_large: 413,
+  recipe_too_large: 413,
+  recipe_rejected: 422,
 } as const;
 export type HttpErrorCode = keyof typeof HTTP_ERROR_STATUS;
 
@@ -220,7 +258,8 @@ export interface HubError {
   error: HubErrorCode;
   retry_after?: number;
   eligible_at?: string;
-  reason?: PackRejectReason;
+  /** A `RecipeRejectReason` on `recipe_rejected`. */
+  reason?: PackRejectReason | RecipeRejectReason;
   /** `pack-hub-admin` restore upload only: the version's NEW revision after the reserve, on any failure past it (retry with it). */
   version_revision?: number;
 }
@@ -300,6 +339,20 @@ export interface MetaResponse {
   };
 }
 
+/** Why the send door refused a recipe file. A fixed vocabulary, as for packs. */
+export const RECIPE_REJECT_REASONS = [
+  "recipe_not_fmx",
+  "recipe_malformed",
+  "recipe_newer_version",
+  "recipe_too_large",
+  "recipe_still_mismatch",
+  "recipe_id_mismatch",
+  "still_required",
+  "still_not_jpeg",
+  "still_extra_data",
+] as const;
+export type RecipeRejectReason = typeof RECIPE_REJECT_REASONS[number];
+
 export interface GameCard {
   game_id: string;
   display_name: string;
@@ -353,7 +406,15 @@ export interface CreatorItem {
   pack: PackCard;
 }
 
+/**
+ * How many signed-in accounts that opted in have used a kit or recipe, coarsened: `null` + `"new"` under
+ * `use_count_new_under`, else rounded down. Approximate by design; show it as "about".
+ */
+export type UsesState = "shown" | "new";
+
 export interface PackCard {
+  uses: number | null;
+  uses_state: UsesState;
   creator: CreatorRef;
   pack_id: string;
   version: string;
@@ -380,6 +441,8 @@ export interface PackVersionEntry {
 }
 
 export interface PackDetail {
+  uses: number | null;
+  uses_state: UsesState;
   creator: CreatorRef;
   pack_id: string;
   title: string;
@@ -414,8 +477,8 @@ export interface Page<T> {
 export type VersionStatusState = "listed" | "withdrawn" | "unknown";
 export interface StatusEntry {
   pack_id: string;
-  /** The stable id only (the desktop caches this answer); `null` when no version is listed. */
-  creator: { creator_id: string } | null;
+  /** `null` when no version is listed. `handle` is the current one, for the export credit; the id survives a rename. */
+  creator: { creator_id: string; handle?: string } | null;
   versions: {
     version: string;
     sha256: string;
@@ -551,6 +614,99 @@ export interface DownloadTicket {
   version?: string;
 }
 
+// ── recipe listings ─────────────────────────────────────────────────────────────────────────────────────────────────
+export type RecipeListingState = "pending" | "published" | "withdrawn" | "rejected" | "removed";
+export type RecipeReviewReason =
+  | "rights"
+  | "policy"
+  | "quality"
+  | "malformed"
+  | "duplicate"
+  | "other"
+  | "player_name_visible";
+
+export interface RecipeKit {
+  pack_id: string;
+  version: string;
+  name: string;
+  /** The kit has a public page right now. */
+  linked: boolean;
+}
+
+/** `GET /recipes/<id>`. Never an account id, and never Flow's private instruction. */
+export interface RecipePage {
+  uses: number | null;
+  uses_state: UsesState;
+  recipe_id: string;
+  name: string;
+  creator: CreatorRef;
+  badge: "written_by_flow";
+  issued_at: string;
+  published_at: string;
+  will_do: { code: string; text: string }[];
+  changes: { kind: string; role: string; count: number; delta_ms: number }[];
+  scope: { flow_changes: number; touch_ups: number; history_trimmed: boolean };
+  needs: {
+    game: { game_id: string; title: string };
+    kits: RecipeKit[];
+    mark_types: string[];
+    events: boolean;
+    transcript: boolean;
+    min_app: string;
+  };
+  parent: { recipe_id: string; name: string; handle: string; linked: boolean } | null;
+  /** `GET /recipes/<id>/stills/<index>`; `sha256` is that picture's digest. */
+  stills: { index: number; width: number; height: number; sha256: string; names_hidden: boolean }[];
+  /** `GET /recipes/<id>/file?t=<ticket>`. */
+  file: { sha256: string; size: number; follow_to_download: boolean };
+  /** `flowmaster://recipe/<recipe_id>` */
+  link: string;
+  revision: number;
+}
+
+/** `pack-hub-recipe`: 201 for a new send, 200 for a repeated one. */
+export interface RecipeSendResponse {
+  listing_id: string;
+  recipe_id: string;
+  state: "pending" | "published" | "withdrawn";
+  sha256: string;
+  size: number;
+}
+
+export interface MyRecipe {
+  listing_id: string;
+  recipe_id: string;
+  name: string;
+  game: string | null;
+  state: RecipeListingState;
+  sent_at: string | null;
+  published_at: string | null;
+  reviewed_at: string | null;
+  withdrawn_at: string | null;
+  previous_listing_id: string | null;
+  revision: number;
+  reject: { reason: RecipeReviewReason; note: string | null } | null;
+  withdrawn_by: "you" | "owner" | "rights_report" | null;
+  can_relist: boolean;
+}
+
+/** `recipe_send_check`: spends nothing. `problems` are in the order a send would refuse. */
+export interface RecipeSendCheck {
+  ok: boolean;
+  problems: string[];
+  sends_left: number;
+  game: { game_id: string; title: string } | null;
+  kits: RecipeKit[];
+  listing: { listing_id: string; state: string } | null;
+}
+
+/** `recipe_ticket`. */
+export interface RecipeTicket {
+  ticket: string;
+  expires_in: number;
+  recipe_id: string;
+}
+
 // ── transparency (public `GET /transparency`) ───────────────────────────────────────────────────────────────────────
 export interface TransparencyIndex {
   voluntary: true;
@@ -604,6 +760,7 @@ export const REPORT_REASONS = [
   "spam",
   "underage",
   "impersonation",
+  "child_safety",
   "other",
 ] as const;
 export type ReportReason = typeof REPORT_REASONS[number];
@@ -632,13 +789,15 @@ export type AccountRequest =
   | { operation: "rating_eligibility"; pack_id: string }
   | {
     operation: "report_add";
-    target_kind: "pack" | "comment" | "profile";
-    /** A pack or comment report; absent on a profile report. */
+    target_kind: "pack" | "comment" | "profile" | "recipe";
+    /** A pack or comment report; absent on a profile or recipe report. */
     pack_id?: string | null;
     comment_id?: string | null;
     /** A profile report. */
     creator_id?: string | null;
     field?: ProfileReportField | null;
+    /** A recipe report. */
+    recipe_id?: string | null;
     reason_code: ReportReason;
     note?: string;
   }
@@ -651,7 +810,20 @@ export type AccountRequest =
   | { operation: "download_ticket"; pack_id: string; version?: string | null }
   | { operation: "close_request"; confirm: string }
   | { operation: "close_cancel" }
-  | { operation: "import_receipt"; pack_id: string; version: string; sha256: string; token: string };
+  | { operation: "my_recipes" }
+  | { operation: "recipe_send_check"; recipe_id: string; previous?: string | null }
+  | { operation: "recipe_unlist"; listing_id: string; expected_revision: number }
+  | { operation: "recipe_relist"; listing_id: string; expected_revision: number }
+  | { operation: "recipe_ticket"; recipe_id: string }
+  | {
+    operation: "import_receipt";
+    pack_id: string;
+    version: string;
+    sha256: string;
+    token: string;
+    /** The person opted in to use counts at the moment this was sent. Absent = not counted. */
+    count?: boolean;
+  };
 
 export type AccountOperation = AccountRequest["operation"];
 export const ACCOUNT_OPERATIONS: readonly AccountOperation[] = Object.freeze([
@@ -679,6 +851,11 @@ export const ACCOUNT_OPERATIONS: readonly AccountOperation[] = Object.freeze([
   "download_ticket",
   "close_request",
   "close_cancel",
+  "my_recipes",
+  "recipe_send_check",
+  "recipe_unlist",
+  "recipe_relist",
+  "recipe_ticket",
 ]);
 
 // ── admin (`pack-hub-admin`) ────────────────────────────────────────────────────────────────────────────────────────
@@ -716,6 +893,13 @@ export interface AdminQueue {
   legal_holds_active: number;
   holds_review_due: number;
   open_reports: number;
+  /** Open reports about one message. */
+  open_message_reports: number;
+  open_child_safety_reports: number;
+  /** Child-safety reports, resolved ones included, whose alert mail has not gone out (no address or key, or it fails). */
+  child_safety_alerts_unsent: number;
+  dm_mutes_active: number;
+  request_brakes_active: number;
   open_cases: number;
   restore_due_cases: number;
   objects_purge_due: number;
@@ -761,12 +945,21 @@ export const ADMIN_OPERATIONS = [
   "mod_term_set",
   "mod_term_delete",
   "transparency_preview",
+  "use_counts",
   "transparency_publish",
   "profile_change_resolve",
   "profile_action",
   "profile_verify_set",
   "profile_view",
   "avatar_view",
+  "recipes",
+  "recipe_get",
+  "recipe_publish",
+  "recipe_reject",
+  "recipe_withdraw",
+  "recipe_restore",
+  "recipe_still_view",
+  "recipe_download",
   "closes_list",
   "close_open",
   "close_ack",
@@ -777,12 +970,178 @@ export const ADMIN_OPERATIONS = [
   "legal_hold_set",
   "legal_hold_lift",
   "account_export",
+  "account_export_messages",
+  "dm_hold_set",
+  "dm_hold_renew",
+  "holds_list",
+  "legal_request_create",
+  "legal_request_list",
+  "legal_request_close",
+  "legal_export",
+  "dm_report_open",
+  "dm_message_remove",
+  "dm_mute_set",
+  "dm_mute_lift",
+  "dm_account_state",
+  "request_brake_clear",
+  "dm_signals",
 ] as const;
 export type AdminOperation = typeof ADMIN_OPERATIONS[number];
 
 export interface AdminRequest {
   operation: AdminOperation;
   [field: string]: unknown;
+}
+
+export type DmReportPurpose = "report_review" | "safety_emergency";
+
+/** `dm_signals` — counts only, highest weighted 30-day sum first. A missing kind is zero. */
+export interface AdminDmSignalRow {
+  account_id: string;
+  creator_id?: string;
+  handle?: string;
+  week: Partial<Record<DmSignalKind, number>>;
+  month: Partial<Record<DmSignalKind, number>>;
+  score: number;
+  muted_until?: string;
+  request_brake_until?: string;
+}
+
+export type DmSignalKind =
+  | "refused_send"
+  | "flag_term"
+  | "flag_link"
+  | "flag_contact"
+  | "flag_repeat"
+  | "flag_caps"
+  | "dup_text"
+  | "rate_limited"
+  | "request_sent"
+  | "request_declined"
+  | "blocked"
+  | "reported";
+
+/** `dm_report_open` — the reported message and its neighbours, and nothing else of the chat. No chat id. */
+export interface AdminDmReport {
+  report_id: string;
+  reason_code: ReportReason;
+  note?: string;
+  state: string;
+  revision: number;
+  created_at: string;
+  target_seq: number;
+  window_lo: number;
+  window_hi: number;
+  widened: boolean;
+  /** The caller is an owner and this report has not been widened. */
+  can_widen: boolean;
+  /** Messages in the chat before and after the window. */
+  earlier: number;
+  later: number;
+  reported: { creator_id: string; handle?: string; account_id?: string; muted_until?: string; banned: boolean };
+  reporter: { creator_id: string; handle?: string };
+  messages: {
+    seq: number;
+    message_id: string;
+    who: "reported" | "reporter";
+    sent_at: string;
+    state: MessageState;
+    /** The other person never saw it. */
+    withheld: boolean;
+    /** Also for unsent and removed messages, while the copy is kept. */
+    parts?: MessagePart[];
+  }[];
+}
+
+// ── holds, lawful requests and exports (owner) ──────────────────────────────────────────────────────────────────────
+export const LEGAL_REQUEST_KINDS = [
+  "warrant",
+  "court_order",
+  "subpoena",
+  "preservation",
+  "emergency",
+  "ncmec",
+] as const;
+export type LegalRequestKind = typeof LEGAL_REQUEST_KINDS[number];
+export type HoldKind = "legal" | "preservation" | "ncmec";
+export type HoldScope = "account" | "dm_all" | "dm_chat";
+export type ExportPurpose = "data_request" | "safety";
+
+export interface AdminHold {
+  hold_id: string;
+  kind: HoldKind;
+  scope: HoldScope;
+  revision: number;
+  reason: string;
+  review_on: string;
+  set_at: string;
+  account_id?: string;
+  creator_id?: string;
+  handle?: string;
+  counterpart_handle?: string;
+  case_ref?: string;
+  scope_note?: string;
+  expires_at?: string;
+  renewed_at?: string;
+  request_id?: string;
+}
+
+export interface AdminLegalExportRecord {
+  export_id: string;
+  content: boolean;
+  chat_count: number;
+  message_count: number;
+  reason: string;
+  created_at: string;
+  sha256?: string;
+  bytes?: number;
+  sealed_at?: string;
+}
+
+export interface AdminLegalRequest {
+  request_id: string;
+  kind: LegalRequestKind;
+  reference: string;
+  agency: string;
+  received_on: string;
+  created_at: string;
+  revision: number;
+  account_id?: string;
+  creator_id?: string;
+  handle?: string;
+  note?: string;
+  closed_at?: string;
+  active_holds: number;
+  exports: AdminLegalExportRecord[];
+}
+
+/** `legal_export` — `file` is the export; `sha256` and `bytes` are of its UTF-8 bytes, so save it unchanged. */
+export interface AdminLegalExport {
+  export_id: string;
+  content: boolean;
+  chat_count: number;
+  message_count: number;
+  sha256: string;
+  bytes: number;
+  file: string;
+}
+
+/** `account_export_messages` — the person's messages; the other person's unsent and removed ones carry no text. */
+export interface AdminAccountMessages {
+  account_id: string;
+  message_count: number;
+  chats: {
+    handle: string;
+    state: string;
+    messages: {
+      seq: number;
+      message_id: string;
+      from_me: boolean;
+      sent_at: string;
+      state: MessageState;
+      parts?: MessagePart[];
+    }[];
+  }[];
 }
 
 export const PROFILE_REJECT_CATEGORIES = [
@@ -804,6 +1163,204 @@ export const PROFILE_ACTIONS = [
   "unhide",
 ] as const;
 export type ProfileAction = typeof PROFILE_ACTIONS[number];
+
+// ── friends and messages (`pack-hub-social`) ────────────────────────────────────────────────────────────────────────
+// Website only. No wire shape carries an account id: people are creator ids and `Peer` references.
+
+/** The other person. `null` where the account is no longer available. */
+export type Peer = Omit<CreatorRef, "follow_to_download">;
+
+export interface SocialSettings {
+  allow_friend_requests: boolean;
+  allow_message_requests: boolean;
+  show_seen: boolean;
+}
+
+export type FriendState = "none" | "pending_out" | "pending_in" | "friends";
+/** A chat as the caller sees it. A request that was declined or silently held reads as `request_sent` to its sender. */
+export type ChatViewState = "open" | "request_sent" | "request_in" | "withdrawn" | "ended";
+
+export interface Relationship {
+  creator_id: string;
+  friend: FriendState;
+  /** With `friend: "pending_in"`. */
+  request_id?: string;
+  chat: "none" | "open" | "request_sent" | "request_in";
+  chat_id?: string;
+  blocked_by_you: boolean;
+  /** The caller's own message mute, while it lasts. */
+  muted_until?: string;
+}
+
+export interface FriendRow {
+  creator_id: string;
+  creator: Peer | null;
+  since: string;
+}
+export interface FriendRequestRow {
+  request_id: string;
+  creator_id: string;
+  creator: Peer | null;
+  sent_at: string;
+  /** Outgoing requests only, and always this. */
+  state?: "pending";
+}
+export interface BlockRow {
+  creator_id: string;
+  creator: Peer | null;
+  blocked_at: string;
+}
+
+export interface KitMiniCard extends PackCard {}
+export interface RecipeMiniCard {
+  name: string;
+  status: "available" | "withdrawn";
+}
+
+/**
+ * What a message is made of. The website renders parts and never parses a URL. `card: null` on a kit means it is no
+ * longer available; on a recipe it renders as plain text. A list preview carries no `card` key at all.
+ * `unreadable`: the server cannot open this message.
+ */
+export type MessagePart =
+  | { t: "text"; v: string }
+  | { t: "kit"; pack_id: string; card?: KitMiniCard | null }
+  | { t: "recipe"; recipe_id: string; card?: RecipeMiniCard | null }
+  | { t: "unreadable" };
+
+export type MessageState = "sent" | "unsent" | "removed" | "sender_erased";
+
+export interface Message {
+  seq: number;
+  message_id: string;
+  from_me: boolean;
+  sent_at: string;
+  state: MessageState;
+  /** Only while `state` is `sent`. */
+  parts?: MessagePart[];
+}
+
+export interface ChatRow {
+  chat_id: string;
+  peer: Peer | null;
+  state: "open" | "request_in" | "request_sent";
+  /** Boxes `chats` and `archived`. */
+  unread?: number;
+  last?: Message;
+  muted?: boolean;
+  archived?: boolean;
+  /** Boxes `requests` and `sent`: no text, only when. */
+  sent_at?: string;
+}
+
+/**
+ * `chat_get`. The header is on every answer and always applies. Then one of: `unchanged` (nothing new), `reset` (reload
+ * the latest page) or `messages` (oldest first; with `since_rev`, every row that changed, to merge by `seq`).
+ */
+export interface ChatView {
+  chat_id: string;
+  rev: number;
+  chat_state: ChatViewState;
+  peer: Peer | null;
+  peer_available: boolean;
+  can_send: boolean;
+  blocked_by_you: boolean;
+  /** The admin's messaging mute on the caller. */
+  muted_until?: string;
+  /** The caller's own settings for this chat. */
+  chat_muted: boolean;
+  archived: boolean;
+  /** Only in an open chat where both people turned Seen on. */
+  peer_read_seq?: number;
+  unchanged?: true;
+  reset?: true;
+  messages?: Message[];
+  /** With a page (no `since_rev`): there is an older one. */
+  has_more?: boolean;
+}
+
+export type InboxPoll =
+  | { rev: number; unchanged: true }
+  | { rev: number; unread_chats: number; requests_in: number; friend_requests_in: number };
+
+export interface SendResult {
+  chat_id: string;
+  seq: number;
+  message_id: string;
+  sent_at: string;
+  chat_state: "open" | "request_sent";
+  /** A retry of a message already stored. */
+  duplicate: boolean;
+}
+
+export type FriendsBox = "friends" | "incoming" | "outgoing";
+export type ChatsBox = "chats" | "archived" | "requests" | "sent";
+
+export type SocialRequest =
+  | { operation: "settings_get" }
+  | ({ operation: "settings_set" } & SocialSettings)
+  | { operation: "relationship"; creator_id: string }
+  /** Exactly one of `creator_id` and `handle`. */
+  | { operation: "friend_request"; creator_id?: string | null; handle?: string | null }
+  | { operation: "friend_respond"; request_id: string; accept: boolean }
+  | { operation: "friend_cancel"; request_id: string }
+  | { operation: "friend_remove"; creator_id: string }
+  | { operation: "friends_list"; box: FriendsBox; cursor?: string | null }
+  | { operation: "block_set"; creator_id: string; on: boolean }
+  | { operation: "blocks_list"; cursor?: string | null }
+  | { operation: "inbox_poll"; rev?: number | null }
+  | { operation: "chats_list"; box: ChatsBox; cursor?: string | null }
+  | {
+    operation: "chat_get";
+    chat_id: string;
+    since_rev?: number | null;
+    before_seq?: number | null;
+    limit?: number | null;
+  }
+  /** Exactly one of `chat_id` and `to_creator_id`. `client_key` is the same on every retry of one message. */
+  | { operation: "dm_send"; chat_id?: string | null; to_creator_id?: string | null; text: string; client_key: string }
+  | { operation: "request_respond"; chat_id: string; accept: boolean }
+  | { operation: "request_cancel"; chat_id: string }
+  | { operation: "dm_read"; chat_id: string; seq: number }
+  | { operation: "dm_unsend"; chat_id: string; seq: number }
+  /**
+   * At least one of the three; an absent one is left as it is. `hidden: true` is "delete chat for me". `muted` keeps the
+   * chat out of the unread badge; `archived` moves it off the Chats list until a new message. Both are open chats only.
+   */
+  | { operation: "chat_set"; chat_id: string; hidden?: boolean; muted?: boolean; archived?: boolean }
+  /** Report one of the other person's messages; `also_block` blocks them in the same step. */
+  | {
+    operation: "dm_report";
+    chat_id: string;
+    seq: number;
+    reason_code: ReportReason;
+    note?: string;
+    also_block: boolean;
+  };
+
+export type SocialOperation = SocialRequest["operation"];
+export const SOCIAL_OPERATIONS: readonly SocialOperation[] = Object.freeze([
+  "settings_get",
+  "settings_set",
+  "relationship",
+  "friend_request",
+  "friend_respond",
+  "friend_cancel",
+  "friend_remove",
+  "friends_list",
+  "block_set",
+  "blocks_list",
+  "inbox_poll",
+  "chats_list",
+  "chat_get",
+  "dm_send",
+  "request_respond",
+  "request_cancel",
+  "dm_read",
+  "dm_unsend",
+  "chat_set",
+  "dm_report",
+]);
 
 // ── runtime shape guards (used by handlers for untrusted bodies) ────────────────────────────────────────────────────
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -899,4 +1456,194 @@ export function parseStatusIds(raw: string | null): string[] | null {
 export function clampLimit(raw: string | null, fallback = 20): number {
   const n = raw !== null && /^\d{1,4}$/.test(raw) ? Number(raw) : fallback;
   return Math.min(LIMITS.list_limit_max, Math.max(1, n));
+}
+
+// ── use counts and recipe credit ──
+/** `use_counts`: exact totals, admins only. `limit` is optional (25, at most 100). */
+export interface AdminUseCounts {
+  kits: { pack_id: string; title: string | null; handle: string | null; uses: number }[];
+  recipes: { recipe_id: string; name: string | null; handle: string | null; uses: number }[];
+}
+
+/**
+ * Rides beside an apply result and its recovery answer. `root` is the original recipe's creator; it is `null` when there
+ * is none or it may not be named. The whole object is absent when the lineage walk failed.
+ */
+export interface RecipeCredit {
+  remix: boolean;
+  root: { creator_id: string; handle: string } | null;
+}
+
+// ── share links and share cards ──
+// One function decides the text of a card, so the website's meta tags and the hub's oEmbed answer cannot disagree.
+// A card never carries a count, a kit image, a still or an account id: third parties cache it.
+export const SITE_ORIGIN = "https://flowmaster.live";
+const SHARE_IMAGE = "/og-image.png";
+const SHARE_GENERIC_TITLE = "Flowmaster kits";
+const SHARE_GENERIC_DESCRIPTION = "Community kits for Flowmaster.";
+
+export type ShareKind = "kit" | "creator" | "recipe";
+
+export type ShareTarget =
+  | { kind: "kit" | "recipe"; id: string }
+  | { kind: "creator"; id: string }
+  | { kind: "creator"; handle: string };
+
+const SHARE_PATH: Record<ShareKind, string> = {
+  kit: "/kits/",
+  creator: "/kits/creators/id/",
+  recipe: "/kits/recipes/",
+};
+
+/** The link "Copy link" copies and credits print; `null` for anything that is not a hub id. */
+export function shareUrl(kind: ShareKind, id: string): string | null {
+  return isUuid(id) ? `${SITE_ORIGIN}${SHARE_PATH[kind]}${id}` : null;
+}
+
+/**
+ * The inverse, for a URL a stranger sends: exactly one of the four public page addresses, or `null`. It matches the raw
+ * string, so another origin, a port, userinfo, a query, a fragment, an encoded separator or a trailing path never parse.
+ */
+export function parseShareUrl(url: string): ShareTarget | null {
+  const prefix = `${SITE_ORIGIN}/kits/`;
+  if (!url.startsWith(prefix)) return null;
+  const parts = url.slice(prefix.length).split("/");
+  const handle = (v: string) => v.length >= LIMITS.handle_min && v.length <= LIMITS.handle_max && HANDLE_RE.test(v);
+  if (parts.length === 1) return isUuid(parts[0]) ? { kind: "kit", id: parts[0] } : null;
+  if (parts.length === 2 && parts[0] === "recipes") return isUuid(parts[1]) ? { kind: "recipe", id: parts[1] } : null;
+  if (parts.length === 2 && parts[0] === "creators") {
+    return handle(parts[1]) ? { kind: "creator", handle: parts[1] } : null;
+  }
+  if (parts.length === 3 && parts[0] === "creators" && parts[1] === "id") {
+    return isUuid(parts[2]) ? { kind: "creator", id: parts[2] } : null;
+  }
+  return null;
+}
+
+export interface ShareCard {
+  /** `false` is the generic card: the page is `noindex` and names nobody. */
+  public: boolean;
+  title: string;
+  description: string;
+  /** `url` is absolute. */
+  author: { name: string; url: string } | null;
+  /** A path on the site. */
+  image: string;
+  card: "summary" | "summary_large_image";
+}
+
+/** One line of at most `max` code points, with control, bidirectional and invisible characters removed. */
+function shareText(v: unknown, max: number): string {
+  if (typeof v !== "string") return "";
+  const line = v.replace(/\s+/g, " ").replace(/[\p{Cc}\p{Cf}\p{Cs}]/gu, "").replace(/ {2,}/g, " ").trim();
+  const points = Array.from(line);
+  return points.length <= max ? line : `${points.slice(0, max - 1).join("").trimEnd()}…`;
+}
+
+const shareObject = (v: unknown): Record<string, unknown> => isObject(v) ? v : {};
+
+function shareHandle(v: unknown): string | null {
+  return typeof v === "string" && v.length >= LIMITS.handle_min && v.length <= LIMITS.handle_max && HANDLE_RE.test(v)
+    ? v
+    : null;
+}
+
+function shareAuthor(creator: unknown): ShareCard["author"] {
+  const c = shareObject(creator);
+  const handle = shareHandle(c.handle);
+  const url = typeof c.creator_id === "string" ? shareUrl("creator", c.creator_id) : null;
+  return handle === null || url === null ? null : { name: `@${handle}`, url };
+}
+
+function shareBuild(title: string, description: string, author: ShareCard["author"], image?: string): ShareCard {
+  return {
+    public: true,
+    title: shareText(title, LIMITS.share_title_max),
+    description: shareText(description, LIMITS.share_description_max),
+    author,
+    image: image ?? SHARE_IMAGE,
+    card: image === undefined ? "summary_large_image" : "summary",
+  };
+}
+
+const genericShareCard = (): ShareCard => ({
+  public: false,
+  title: SHARE_GENERIC_TITLE,
+  description: SHARE_GENERIC_DESCRIPTION,
+  author: null,
+  image: SHARE_IMAGE,
+  card: "summary_large_image",
+});
+
+/**
+ * The card for a public read's answer (`PackDetail`, `PublicCreator` or `RecipePage`). `null`, a refusal, a
+ * `moved_to` or any other shape is the generic card.
+ */
+export function shareCardFor(kind: ShareKind, body: unknown): ShareCard {
+  const b = shareObject(body);
+  if (typeof b.error === "string") return genericShareCard();
+  const max = LIMITS.share_description_max;
+  if (kind === "kit") {
+    if (typeof b.pack_id !== "string" || typeof b.title !== "string") return genericShareCard();
+    const game = shareText(shareObject(b.game).display_name, LIMITS.share_title_max);
+    const name = shareText(b.title, LIMITS.share_title_max) || "Untitled";
+    return shareBuild(
+      game === "" ? `${name} · kit` : `${name} · kit for ${game}`,
+      shareText(b.description, max) || (game === "" ? "A community kit." : `A community kit for ${game}.`),
+      shareAuthor(b.creator),
+    );
+  }
+  if (kind === "creator") {
+    const author = shareAuthor(b);
+    if (author === null) return genericShareCard();
+    const live = b.state === "live";
+    const sha = shareObject(b.avatar).sha256;
+    return shareBuild(
+      `${author.name} on Flowmaster`,
+      (live ? shareText(b.bio, max) : "") || `Kits and recipes by ${author.name}.`,
+      author,
+      live && isSha256(sha) ? `/kits/avatars/${sha}` : undefined,
+    );
+  }
+  if (typeof b.recipe_id !== "string" || typeof b.name !== "string") return genericShareCard();
+  const needs = shareObject(shareObject(b.needs).game);
+  const game = shareText(needs.title, LIMITS.share_title_max);
+  const first = Array.isArray(b.will_do) ? shareText(shareObject(b.will_do[0]).text, max) : "";
+  return shareBuild(
+    `${shareText(b.name, LIMITS.share_title_max) || "Untitled"} · Flow recipe`,
+    first || (game === "" ? "A Flow recipe." : `A Flow recipe for ${game}.`),
+    shareAuthor(b.creator),
+  );
+}
+
+/** `GET /pack-hub/oembed`: the oEmbed 1.0 `link` type, which lets Discord show an author line. */
+export interface OEmbedLink {
+  version: "1.0";
+  type: "link";
+  title: string;
+  provider_name: "Flowmaster";
+  provider_url: string;
+  cache_age: number;
+  author_name?: string;
+  author_url?: string;
+  thumbnail_url?: string;
+  thumbnail_width?: number;
+  thumbnail_height?: number;
+}
+
+export function oembedFor(card: ShareCard): OEmbedLink {
+  return {
+    version: "1.0",
+    type: "link",
+    title: card.title,
+    provider_name: "Flowmaster",
+    provider_url: SITE_ORIGIN,
+    cache_age: LIMITS.metadata_max_age_seconds,
+    ...(card.author === null ? {} : { author_name: card.author.name, author_url: card.author.url }),
+    ...(card.image === SHARE_IMAGE ? {} : {
+      thumbnail_url: `${SITE_ORIGIN}${card.image}`,
+      thumbnail_width: LIMITS.avatar_px,
+      thumbnail_height: LIMITS.avatar_px,
+    }),
+  };
 }

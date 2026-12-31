@@ -13,6 +13,11 @@ interface Props {
   noindex?: boolean;
   hubFooter?: boolean;
   ogImage?: string;
+  /** Share-card overrides. Each one left out keeps the page's usual tag. */
+  shareTitle?: string;
+  canonical?: string;
+  ogImageAlt?: string;
+  twitterCard?: 'summary' | 'summary_large_image';
 }
 
 const {
@@ -22,12 +27,17 @@ const {
   showTrialData = true,
   noindex = false,
   hubFooter = false,
-  ogImage = "/og-image.png"
+  ogImage = "/og-image.png",
+  shareTitle,
+  canonical,
+  ogImageAlt,
+  twitterCard = "summary_large_image"
 } = Astro.props;
 
 const siteUrl = Astro.site?.origin ?? 'https://flowmaster.live';
 const fullTitle = `${title} | Flowmaster`;
-const canonicalUrl = new URL(Astro.url.pathname, siteUrl).href;
+const canonicalUrl = canonical ?? new URL(Astro.url.pathname, siteUrl).href;
+const socialTitle = shareTitle ?? fullTitle;
 ---
 
 <!DOCTYPE html>
@@ -45,14 +55,14 @@ const canonicalUrl = new URL(Astro.url.pathname, siteUrl).href;
     <!-- Open Graph / Social -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content={canonicalUrl} />
-    <meta property="og:title" content={fullTitle} />
+    <meta property="og:title" content={socialTitle} />
     <meta property="og:description" content={description} />
-    <meta property="og:image" content={`${siteUrl}${ogImage}`} />
+    <meta property="og:image" content={`${siteUrl}${ogImage}`} />{ogImageAlt && <meta property="og:image:alt" content={ogImageAlt} />}
     <meta property="og:site_name" content="Flowmaster" />
 
     <!-- Twitter -->
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:card" content={twitterCard} />
+    <meta name="twitter:title" content={socialTitle} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={`${siteUrl}${ogImage}`} />
 
