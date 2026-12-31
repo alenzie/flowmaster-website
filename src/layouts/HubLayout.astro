@@ -1,11 +1,15 @@
 ---
 import BaseLayout from './BaseLayout.astro';
-import { config, isSet } from '../lib/backend';
+import { config, functionUrl, isSet } from '../lib/backend';
+import type { ShareCard } from '../data/pack-hub-contract';
 import type { HubState } from '../lib/hub/state';
 import '../styles/hub.css';
 
-interface Props { title: string; hub?: HubState; noindex?: boolean; }
-const { title, hub, noindex = false } = Astro.props;
+/** `card` comes from `shareCardFor`; `canonical` is the page's `shareUrl`, given only with a public card. */
+interface Props { title: string; hub?: HubState; noindex?: boolean; card?: ShareCard; canonical?: string; }
+const { title, hub, noindex = false, card, canonical } = Astro.props;
+const oembed = card?.public && canonical
+  ? `${functionUrl('pack-hub/oembed')}?url=${encodeURIComponent(canonical)}&format=json` : null;
 let authOrigin = '';
 if (isSet(config.workosAuthDomain)) {
   try { authOrigin = ` ${new URL(`https://${config.workosAuthDomain}`).origin}`; } catch { /* Unconfigured sign-in stays disabled. */ }
@@ -13,8 +17,9 @@ if (isSet(config.workosAuthDomain)) {
 const csp = `connect-src 'self' ${new URL(config.apiUrl).origin}${authOrigin}; img-src 'self'; object-src 'none'; base-uri 'self'`;
 Astro.response.headers.set('Content-Security-Policy', csp);
 ---
-<BaseLayout title={title} description="Community kits for Flowmaster." noindex={noindex} hubFooter>
-  <meta slot="head" http-equiv="Content-Security-Policy" content={csp} />
+<BaseLayout title={title} description={card?.description ?? 'Community kits for Flowmaster.'} noindex={noindex || card?.public === false} hubFooter
+  shareTitle={card?.title} canonical={canonical} ogImage={card?.image} ogImageAlt={card?.public ? card.title : undefined} twitterCard={card?.card}>
+  <meta slot="head" http-equiv="Content-Security-Policy" content={csp} />{oembed && <link slot="head" rel="alternate" type="application/json+oembed" href={oembed} title={card!.title} />}
   <div class="wrap hub-shell" data-hub-state={hub?.state} data-hub-waiting={hub?.waiting}>
     <slot />
     <p id="hub-status" class="hub-status" role="status" aria-live="polite" aria-atomic="true"></p>

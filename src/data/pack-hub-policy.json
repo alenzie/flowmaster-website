@@ -11,6 +11,6 @@
   "policyDates": {
     "rules": { "updated": "2026-12-28", "version": 2 },
     "takedown": { "updated": "2026-12-28", "version": 2 },
-    "privacy": { "updated": "2026-12-28", "version": 2 }
+    "privacy": { "updated": "2026-12-30", "version": 3 }
   }
 }

@@ -64,13 +64,44 @@ globalThis.fetch = async (url, init) => {
   }
   if (path.endsWith('/meta')) return mode === 'closed' ? json({ error: 'not_configured' }, 503) : mode === 'read_only' ? json({ error: 'maintenance' }, 503) : json(meta);
   if (path.endsWith('/games')) return json(mode === 'missing' ? [] : [game]);
+  if (path.endsWith(`/recipes/${recipeId}`)) return mode === 'missing' ? json({ error: 'not_found' }, 404) : json(recipe());
   if (path.endsWith('/comments')) return new URL(url).searchParams.has('cursor') ? json({ error: 'bad_request' }, 400) : json({ items: [{ comment_id: commentId, handle: 'reader', body: '<img src="https://pack-asset.test">', created_at: card.published_at, creator: null }], next_cursor: cursor });
   if (path.endsWith(`/packs/${id}`)) return mode === 'missing' ? json({ error: 'not_found' }, 404) : json(answered);
   if (path.endsWith('/packs')) return new URL(url).searchParams.has('cursor') ? json({ error: 'bad_request' }, 400) : json({ items: [card], next_cursor: cursor });
   throw new Error(`Unexpected fetch (downloads and assets must never be fetched): ${url}`);
 };
-async function render(path) {
-  const req = { url: path, method: 'GET', headers: { host: 'flowmaster.live' }, socket: { encrypted: true } };
+const origin = 'https://flowmaster.live';
+const recipeId = '33333333-4444-5555-6666-777777777777';
+const parentId = '44444444-5555-6666-7777-888888888888';
+let parentLinked = true;
+const recipe = () => ({ recipe_id: recipeId, name: 'Sample recipe <b>', creator, badge: 'written_by_flow', published_at: card.published_at, uses: 1200, uses_state: 'shown',
+  will_do: [{ code: 'x', text: 'Cuts the quiet parts.' }],
+  needs: { game: { game_id: game.game_id, title: 'Sample game' }, kits: [{ pack_id: id, version, name: 'Linked kit', linked: true }, { pack_id: otherId, version, name: 'Gone kit', linked: false }], mark_types: [], events: true, transcript: false, min_app: '1.0.0' },
+  parent: { recipe_id: parentId, name: 'Parent recipe', handle: 'parent', linked: parentLinked } });
+/** The head a link preview reads. */
+function head(html) {
+  const nodes = descendants(parse(html));
+  const of = (tag, key, value) => nodes.find(node => node.tagName === tag && node.attrs.some(attr => attr.name === key && attr.value === value));
+  const read = (node, name) => node?.attrs.find(attr => attr.name === name)?.value ?? null;
+  return {
+    title: read(of('meta', 'property', 'og:title'), 'content'), twitterTitle: read(of('meta', 'name', 'twitter:title'), 'content'),
+    card: read(of('meta', 'name', 'twitter:card'), 'content'), image: read(of('meta', 'property', 'og:image'), 'content'),
+    url: read(of('meta', 'property', 'og:url'), 'content'), canonical: read(of('link', 'rel', 'canonical'), 'href'),
+    oembed: read(of('link', 'type', 'application/json+oembed'), 'href'), noindex: !!of('meta', 'name', 'robots'),
+  };
+}
+function specific(page, address, title, card, image = `${origin}/og-image.png`) {
+  const tags = head(page.html);
+  assert.deepEqual([tags.title, tags.twitterTitle, tags.card, tags.image, tags.url, tags.canonical, tags.noindex], [title, title, card, image, address, address, false]);
+  assert.ok([...tags.title].length <= 70);
+  assert.equal(tags.oembed, `${backend.apiUrl.replace(/\/$/, '')}/functions/v1/pack-hub/oembed?url=${encodeURIComponent(address)}&format=json`);
+}
+function generic(page) {
+  const tags = head(page.html);
+  assert.deepEqual([tags.title, tags.twitterTitle, tags.oembed, tags.noindex, tags.image], ['Flowmaster kits', 'Flowmaster kits', null, true, `${origin}/og-image.png`]);
+}
+async function render(path, host = 'flowmaster.live') {
+  const req = { url: path, method: 'GET', headers: { host }, socket: { encrypted: true } };
   const res = new EventEmitter();
   const chunks = [];
   res.req = req;
@@ -81,20 +112,20 @@ async function render(path) {
   res.html = Buffer.concat(chunks).toString('utf8');
   if (!(res.status >= 300 && res.status < 400) && !path.startsWith('/kits/avatars/')) assert.equal((res.html.match(/<h1(?:\s|>)/g) ?? []).length, 1);
   if (!(res.status >= 300 && res.status < 400) && !path.startsWith('/kits/avatars/')) {
-    assert.equal((res.html.match(/aria-live="polite"/g) ?? []).length, path.startsWith('/kits/report/') && res.html.includes('id="report-form"') ? 2 : 1);
+    assert.equal((res.html.match(/aria-live="polite"/g) ?? []).length, /^\/kits\/report[/?]/.test(path) && res.html.includes('id="report-form"') ? 2 : 1);
     assert.match(res.html, /Kit hub policies/);
   }
   return res;
 }
 try {
-  for (const path of ['/kits/INVALID/', '/kits/games/INVALID/', '/kits/report/', '/kits/report/?pack=INVALID', `/kits/report/?pack=${id}&extra=x`, `/kits/report/?pack=${id}&comment=INVALID`, `/kits/report/?pack=${id}&pack=${id}`]) {
+  for (const path of ['/kits/INVALID/', '/kits/games/INVALID/', '/kits/report/', '/kits/report/?pack=INVALID', `/kits/report/?pack=${id}&extra=x`, `/kits/report/?pack=${id}&comment=INVALID`, `/kits/report/?pack=${id}&pack=${id}`, '/kits/recipes/INVALID/']) {
     calls = [];
     assert.equal((await render(path)).status, 404);
     assert.equal(calls.length, 0);
   }
   if (!configured) {
     // The API reports not configured today; the open answer proves the policy guard alone also keeps the hub closed.
-    for (const [answer, waiting] of [['closed', 'go_live_prerequisites'], ['open', 'policy_incomplete']]) for (const path of ['/kits/', '/kits/games/sample-game/', `/kits/${id}/`, `/kits/report/?pack=${id}`]) {
+    for (const [answer, waiting] of [['closed', 'go_live_prerequisites'], ['open', 'policy_incomplete']]) for (const path of ['/kits/', '/kits/games/sample-game/', `/kits/${id}/`, `/kits/report/?pack=${id}`, `/kits/recipes/${recipeId}/`]) {
       mode = answer;
       calls = [];
       const page = await render(path);
@@ -105,6 +136,7 @@ try {
       assert.ok(page.html.includes(`data-hub-waiting="${waiting}"`));
       assert.ok(calls.length > 0 && calls.every(url => new URL(url).pathname.endsWith('/pack-hub/meta')));
       assert.doesNotMatch(page.html, /<form|Sign in to rate/);
+      if (path === `/kits/${id}/` || path === `/kits/recipes/${recipeId}/`) generic(page);
     }
     for (const page of ['age', 'mine', 'submit']) {
       const html = readFileSync(new URL(`.vercel/output/static/kits/${page}/index.html`, root), 'utf8');
@@ -158,9 +190,32 @@ try {
       assert.match(report.html, /name="robots" content="noindex,nofollow"/);
       assert.match(report.html, /maxlength="1000"/);
       assert.doesNotMatch(report.html, /\{\{OWNER:|Bearer|access_token/);
-      assert.equal((report.html.match(/name="reason"/g) ?? []).length, 8);
+      assert.equal((report.html.match(/name="reason"/g) ?? []).length, 9);
       assert.match(report.html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
     }
+    // The address the app opens has no trailing slash.
+    assert.equal((await render(`/kits/report?pack=${id}`)).status, 200);
+    specific(pack, `${origin}/kits/${id}`, 'Pack <script>alert(1)</script> · kit for Sample game', 'summary_large_image');
+    assert.ok(pack.html.includes(`data-copy-link="${origin}/kits/${id}"`));
+    const hostileHost = await render(`/kits/${id}/`, 'evil.test');
+    assert.equal(head(hostileHost.html).canonical, `${origin}/kits/${id}`);
+    assert.doesNotMatch(hostileHost.html, /evil\.test/);
+    const listed = await render('/kits/');
+    assert.doesNotMatch(listed.html, /New kit|about [\d.]+k? uses/, 'a server that sends no count shows none');
+    const shown = await render(`/kits/recipes/${recipeId}/`);
+    assert.equal(shown.status, 200);
+    assert.equal(shown.headers.get('Cache-Control'), 'public, s-maxage=60');
+    specific(shown, `${origin}/kits/recipes/${recipeId}`, 'Sample recipe <b> · Flow recipe', 'summary_large_image');
+    assert.match(shown.html, /Sample recipe &lt;b&gt;/);
+    assert.match(shown.html, /about 1\.2k uses/);
+    assert.match(shown.html, /Cuts the quiet parts\./);
+    assert.ok(shown.html.includes(`href="/kits/recipes/${parentId}/"`));
+    assert.ok(shown.html.includes(`href="/kits/${id}/"`) && !shown.html.includes(`href="/kits/${otherId}/"`) && shown.html.includes('Gone kit'));
+    assert.doesNotMatch(shown.html, /flowmaster:|\/download\?|\/stills\//);
+    parentLinked = false;
+    const orphan = await render(`/kits/recipes/${recipeId}/`);
+    assert.ok(orphan.html.includes('Parent recipe') && !orphan.html.includes(`href="/kits/recipes/${parentId}/"`) && !orphan.html.includes('@parent'));
+    parentLinked = true;
     for (const path of [`/kits/?cursor=${encodeURIComponent(cursor)}`, `/kits/games/sample-game/?cursor=${encodeURIComponent(cursor)}`, `/kits/${id}/?comments=${encodeURIComponent(cursor)}`]) {
       const page = await render(path);
       assert.equal(page.status, 200);
@@ -182,6 +237,7 @@ try {
     assert.match(page.html, /New creator · 1 kit/);
     assert.match(page.html, /It does not endorse their kits\./);
     assert.match(page.html, new RegExp(`/kits/report/\\?creator=${creatorId}`));
+    specific(page, `${origin}/kits/creators/id/${creatorId}`, '@sample on Flowmaster', 'summary', `${origin}/kits/avatars/${avatarSha}`);
     for (const [path, location] of [['/kits/creators/renamed', '/kits/creators/sample'], [`/kits/creators/id/${creatorId}`, '/kits/creators/sample']]) {
       const moved = await render(path);
       assert.equal(moved.status, 307);
@@ -191,6 +247,7 @@ try {
       const gone = await render(path);
       assert.equal(gone.status, 410);
       assert.match(gone.html, /This creator(?:&#39;|')s account was deleted/);
+      generic(gone);
     }
     assert.equal((await render('/kits/creators/nobody')).status, 404);
     const profileReport = await render(`/kits/report/?creator=${creatorId}&field=bio`);
@@ -226,7 +283,12 @@ try {
     assert.doesNotMatch(readonly.html, /href="flowmaster:/);
     assert.equal((readonly.html.match(/<fieldset disabled/g) ?? []).length, 2);
     mode = 'missing';
-    for (const path of ['/kits/games/sample-game/', `/kits/${id}/`]) assert.equal((await render(path)).status, 404);
+    for (const path of ['/kits/games/sample-game/', `/kits/${id}/`, `/kits/recipes/${recipeId}/`]) assert.equal((await render(path)).status, 404);
+    for (const path of [`/kits/${id}/`, `/kits/recipes/${recipeId}/`]) {
+      const gone = await render(path);
+      generic(gone);
+      assert.doesNotMatch(gone.html, /Sample recipe|Pack &lt;script/);
+    }
     const missingReport = await render(`/kits/report/?pack=${id}`);
     assert.equal(missingReport.status, 404); assert.match(missingReport.html, /That kit or comment isn(?:&#39;|')t available any more\./);
     mode = 'closed';
@@ -234,6 +296,7 @@ try {
     assert.equal(closed.status, 503);
     assert.match(closed.html, /data-hub-state="not_open"/);
     assert.doesNotMatch(closed.html, /<form/);
+    for (const path of [`/kits/${id}/`, `/kits/recipes/${recipeId}/`, '/kits/creators/sample']) generic(await render(path));
     assert.ok(calls.every(url => !/\/(download|bytes|transfers|status)(?:[/?]|$)/.test(url)));
     console.log('Pack hub SSR: simulated open/read-only/closed, cursor errors, withdrawal 404s, escaped text, digest and plain download links passed.');
   }

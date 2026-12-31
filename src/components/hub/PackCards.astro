@@ -1,6 +1,6 @@
 ---
 import type { GameCard, PackCard } from '../../data/pack-hub-contract';
-import { aiLine, formatDate, formatSize, nonAffiliation, ratingSummary, words } from '../../lib/hub/wording';
+import { aiLine, formatDate, formatSize, nonAffiliation, ratingSummary, useCount, words } from '../../lib/hub/wording';
 import CreatorChip from './CreatorChip.astro';
 interface Props { items: PackCard[]; games: GameCard[]; }
 const { items, games } = Astro.props;
@@ -16,5 +16,6 @@ const gameMap = new Map(games.map(game => [game.game_id, game]));
     <p>{words.grade}</p>
     <p>{aiLine(pack.ai_assistance)}</p>
     <p>{ratingSummary(pack.rating_average, pack.rating_count)}</p>
+    {useCount(pack.uses, pack.uses_state, 'kit') && <p>{useCount(pack.uses, pack.uses_state, 'kit')}</p>}
   </article></li>)}
 </ul>

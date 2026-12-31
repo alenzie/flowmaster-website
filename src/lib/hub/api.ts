@@ -2,7 +2,7 @@ import { config, functionUrl } from '../backend';
 import {
   isPackVersion, isSha256, isTransparencyIndex, isTransparencyReport, isUuid, LIMITS, TRANSPARENCY_PERIOD_RE,
   type CreatorMoved, type GameCard, type PackCard, type PackDetail, type PackVersionEntry, type Page, type PublicComment,
-  type PublicCreator,
+  type PublicCreator, type RecipePage,
 } from '../../data/pack-hub-contract';
 import { isCreatorRef, isHandle, parseCreator } from './creator';
 import { finite, isObject, nullableString, retryAfter } from './http';
@@ -44,6 +44,19 @@ function comment(value: unknown): value is PublicComment {
   return isObject(value) && isUuid(value.comment_id) && strings(value, ['handle', 'body', 'created_at'])
     && (value.creator === null || isCreatorRef(value.creator));
 }
+const list = (value: unknown, item: (entry: unknown) => boolean) => Array.isArray(value) && value.every(item);
+/** Only what the recipe page renders is checked: stills, changes and the file are not shown here. */
+function recipe(value: unknown): value is RecipePage {
+  if (!isObject(value) || !isUuid(value.recipe_id) || typeof value.name !== 'string' || !isCreatorRef(value.creator)
+    || !list(value.will_do, step => isObject(step) && typeof step.text === 'string') || !isObject(value.needs)) return false;
+  const { game: target, kits, mark_types, min_app } = value.needs;
+  const parent = value.parent;
+  return isObject(target) && typeof target.title === 'string' && typeof min_app === 'string'
+    && list(mark_types, mark => typeof mark === 'string')
+    && list(kits, kit => isObject(kit) && isUuid(kit.pack_id) && typeof kit.name === 'string' && typeof kit.linked === 'boolean')
+    && (parent === null || isObject(parent) && isUuid(parent.recipe_id) && typeof parent.name === 'string'
+      && typeof parent.handle === 'string' && typeof parent.linked === 'boolean');
+}
 const page = <T>(item: (value: unknown) => value is T) => (value: unknown): value is Page<T> =>
   isObject(value) && Array.isArray(value.items) && value.items.every(item) && nullableString(value.next_cursor);
 
@@ -79,6 +92,10 @@ export function listPacks({ game, cursor, limit }: { game?: string; cursor?: str
 export function getPack(id: string): Promise<PublicResult<PackDetail>> {
   if (!isUuid(id)) return Promise.resolve({ ok: false, status: 404, code: 'not_found' });
   return read(`packs/${id}`, when((value): value is PackDetail => detail(value) && value.pack_id === id));
+}
+export function getRecipe(id: string): Promise<PublicResult<RecipePage>> {
+  if (!isUuid(id)) return Promise.resolve({ ok: false, status: 404, code: 'not_found' });
+  return read(`recipes/${id}`, when((value): value is RecipePage => recipe(value) && value.recipe_id === id));
 }
 export function listComments(id: string, cursor?: string | null): Promise<PublicResult<Page<PublicComment>>> {
   if (!isUuid(id)) return Promise.resolve({ ok: false, status: 404, code: 'not_found' });

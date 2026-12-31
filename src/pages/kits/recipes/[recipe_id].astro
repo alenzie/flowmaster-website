@@ -1,0 +1,63 @@
+---
+export const prerender = false;
+import HubLayout from '../../../layouts/HubLayout.astro';
+import HubClosed from '../../../components/hub/HubClosed.astro';
+import CreatorChip from '../../../components/hub/CreatorChip.astro';
+import CopyLink from '../../../components/hub/CopyLink.astro';
+import { isUuid, shareCardFor, shareUrl } from '../../../data/pack-hub-contract';
+import { getHubState, hubIsClosed, hubResponseHeaders, type HubState } from '../../../lib/hub/state';
+import { getRecipe } from '../../../lib/hub/api';
+import { errorWording, nonAffiliation, useCount, words } from '../../../lib/hub/wording';
+
+const id = Astro.params.recipe_id;
+const invalid = !isUuid(id);
+const hub: HubState = invalid
+  ? { state: 'not_open', waiting: 'invalid_path', retryAfter: null, limits: null } : await getHubState();
+const closed = !invalid && hubIsClosed(hub);
+const result = invalid || closed ? null : await getRecipe(id);
+const recipe = result?.ok ? result.data : null;
+// Only a published recipe answers; every other state is the same 404.
+const missing = invalid || (!!result && !result.ok && (result.status === 404 || result.status === 410));
+hubResponseHeaders(Astro.response, hub, missing);
+if (result && !result.ok && !missing) {
+  Astro.response.status = 503;
+  Astro.response.headers.set('Cache-Control', 'no-store');
+  if (result.retryAfter !== undefined) Astro.response.headers.set('Retry-After', String(result.retryAfter));
+}
+const card = shareCardFor('recipe', recipe);
+const canonical = card.public && recipe ? shareUrl('recipe', recipe.recipe_id) ?? undefined : undefined;
+const uses = recipe ? useCount(recipe.uses, recipe.uses_state, 'recipe') : null;
+const needs = recipe?.needs;
+const parent = recipe?.parent;
+---
+<HubLayout title={recipe?.name ?? 'Recipe'} hub={hub} noindex={closed || missing || !recipe} card={card} canonical={canonical}>
+  {missing ? <><h1>Recipe unavailable</h1><p>{words.recipeMissing}</p><p><a href="/kits/">Kit hub</a></p></>
+    : closed ? <HubClosed hub={hub} />
+    : !recipe || !needs ? <><h1>Recipe unavailable</h1><p role="alert" class="hub-error">{errorWording(result && !result.ok ? result.code : 'internal_error')}</p></>
+    : <article data-recipe-id={recipe.recipe_id}>
+      <h1>{recipe.name}</h1>
+      <p><CreatorChip creator={recipe.creator} /></p>
+      <p><span class="hub-pill">Written by Flow</span></p>
+      {parent && <p>Remix of {parent.linked
+        ? <><a href={`/kits/recipes/${parent.recipe_id}/`}>{parent.name}</a> by @{parent.handle}</>
+        : parent.name}</p>}
+      {uses && <p>{uses}</p>}
+      {canonical && <p><CopyLink url={canonical} label={recipe.name} /></p>}
+      <section aria-labelledby="does-title">
+        <h2 id="does-title">What it does</h2>
+        <ul>{recipe.will_do.map(step => <li class="hub-text">{step.text}</li>)}</ul>
+      </section>
+      <section aria-labelledby="needs-title">
+        <h2 id="needs-title">What it needs</h2>
+        <ul>
+          <li>Game: {needs.game.title}</li>
+          {needs.kits.map(kit => <li>Kit: {kit.linked ? <a href={`/kits/${kit.pack_id}/`}>{kit.name}</a> : kit.name}</li>)}
+          {needs.mark_types.length > 0 && <li>Mark types: {needs.mark_types.join(', ')}</li>}
+          {needs.events === true && <li>Detected events</li>}
+          {needs.transcript === true && <li>A transcript</li>}
+          <li>Flowmaster {needs.min_app} or newer</li>
+        </ul>
+        <p>{nonAffiliation({ display_name: needs.game.title, publisher_name: null })}</p>
+      </section>
+    </article>}
+</HubLayout>

@@ -8,6 +8,8 @@ import { avatarPath, handlePath, platformLabel } from '../../lib/hub/creator';
 import { isCloseView, isProfile, linkProblem, profileForm, profilePatch, type ProfileForm } from '../../lib/hub/profile';
 import { errorWording, formatDate, words } from '../../lib/hub/wording';
 import { $, announce, browserPage, freeze, signedIn, signInPrompt } from './browser';
+// The version accepted is the one the rules page shows, not the newest the server knows.
+import policy from '../../data/pack-hub-policy.json';
 
 type Refusal = Extract<HubAccountResult, { ok: false }>;
 const input = (id: string) => $<HTMLInputElement>(id);
@@ -111,7 +113,7 @@ async function start() {
     $('profile-rest').hidden = fresh;
     $('handle-age-row').hidden = !fresh;
     input('handle-age').required = fresh;
-    const rulesNeeded = fresh || profile!.rules_version < LIMITS.profile_rules_version;
+    const rulesNeeded = fresh || profile!.rules_version < policy.rulesVersion;
     $('handle-rules-row').hidden = !rulesNeeded;
     input('handle-rules').required = rulesNeeded;
     $('close-phrase').textContent = profile?.handle ?? 'close my account';
@@ -201,11 +203,11 @@ async function start() {
       $('handle-error').textContent = `Use ${LIMITS.handle_min} to ${LIMITS.handle_max} lowercase letters, numbers or underscores.`; return;
     }
     if (!profile && !input('handle-age').checked) { $('handle-error').textContent = errorWording('age_confirmation_required'); return; }
-    if ((!profile || profile.rules_version < LIMITS.profile_rules_version) && !input('handle-rules').checked) {
+    if ((!profile || profile.rules_version < policy.rulesVersion) && !input('handle-rules').checked) {
       $('handle-error').textContent = errorWording('rules_outdated'); return;
     }
     void write('handle-error', 'Saving your handle', async () => {
-      const result = await hubAccount(client, 'profile_set', { handle, confirm_13_plus: true, rules_version: LIMITS.profile_rules_version });
+      const result = await hubAccount(client, 'profile_set', { handle, confirm_13_plus: true, rules_version: policy.rulesVersion });
       if (!active) return;
       if (!result.ok) { failure(result, 'handle-error'); return; }
       if (await load(false)) { input('handle-input').value = currentHandle(); preview(); announce('Handle saved.'); }

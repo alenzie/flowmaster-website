@@ -4,6 +4,8 @@ import HubLayout from '../../../layouts/HubLayout.astro';
 import HubClosed from '../../../components/hub/HubClosed.astro';
 import PackCards from '../../../components/hub/PackCards.astro';
 import Avatar from '../../../components/hub/Avatar.astro';
+import CopyLink from '../../../components/hub/CopyLink.astro';
+import { shareCardFor, shareUrl } from '../../../data/pack-hub-contract';
 import { getHubState, hubIsClosed, hubResponseHeaders, type HubState } from '../../../lib/hub/state';
 import { getCreatorByHandle, listCreatorItems, listGames } from '../../../lib/hub/api';
 import { handlePath, isHandle, platformLabel } from '../../../lib/hub/creator';
@@ -30,10 +32,12 @@ if (result && !result.ok && !missing) {
 }
 const [items, games] = creator
   ? await Promise.all([listCreatorItems(creator.creator_id, Astro.url.searchParams.get('cursor')), listGames()]) : [null, null];
+const card = shareCardFor('creator', creator);
+const canonical = card.public && creator ? shareUrl('creator', creator.creator_id) ?? undefined : undefined;
 const next = items?.ok ? items.data.next_cursor : null;
 const gameList = games?.ok ? games.data : [];
 ---
-<HubLayout title={creator ? `@${creator.handle}` : 'Creator profile'} hub={hub} noindex={closed || missing || !creator}>
+<HubLayout title={creator ? `@${creator.handle}` : 'Creator profile'} hub={hub} noindex={closed || missing || !creator} card={card} canonical={canonical}>
   {closed ? <HubClosed hub={hub} />
     : !creator ? <>
       <h1>Creator profile</h1>
@@ -59,6 +63,7 @@ const gameList = games?.ok ? games.data : [];
           </>}
           <p>{creatorCounts(creator.counts)}</p>
           <p>{profileWords.followersPrivate}</p>
+          {canonical && <p><CopyLink url={canonical} label={`@${creator.handle}`} /></p>}
         </div>
       </header>
       {hub.state === 'read_only' && <p class="hub-maintenance">{words.read_only}</p>}
