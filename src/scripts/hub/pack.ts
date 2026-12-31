@@ -5,6 +5,7 @@ import { hubAccount, type HubAccountResult } from '../../lib/hub/account';
 import { finite, isObject } from '../../lib/hub/http';
 import { getHubState } from '../../lib/hub/state';
 import { errorWording, words } from '../../lib/hub/wording';
+import { gatedDownloads } from './download';
 
 const status = document.querySelector<HTMLElement>('#hub-status');
 const announce = (text: string) => {
@@ -101,9 +102,10 @@ async function start() {
     const { openClient } = await import('../../lib/account');
     ({ client } = await openClient(endSession));
     if (expired) return;
-    if (!client.getUser()) { announce(''); return; }
+    if (!client.getUser()) { await gatedDownloads(packId, client, () => expired, announce); announce(''); return; }
     signedOut.hidden = true;
     await Promise.all([
+      gatedDownloads(packId, client, () => expired, announce),
       loadEligibility(),
       (async () => {
         const profile = await hubAccount(client, 'profile_get', {});

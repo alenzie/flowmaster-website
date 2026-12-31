@@ -3,11 +3,14 @@ export const prerender = false;
 import HubLayout from '../../layouts/HubLayout.astro';
 import HubClosed from '../../components/hub/HubClosed.astro';
 import Digest from '../../components/hub/Digest.astro';
+import Avatar from '../../components/hub/Avatar.astro';
+import CreatorChip from '../../components/hub/CreatorChip.astro';
+import { creatorPath } from '../../lib/hub/creator';
 import { isUuid } from '../../data/pack-hub-contract';
 import { functionUrl } from '../../lib/backend';
 import { getHubState, hubIsClosed, hubResponseHeaders, type HubState } from '../../lib/hub/state';
-import { getPack, listComments } from '../../lib/hub/api';
-import { aiLine, errorWording, formatDate, formatSize, nonAffiliation, ratingBasis, ratingSummary, words } from '../../lib/hub/wording';
+import { getCreator, getPack, listComments, listCreatorItems } from '../../lib/hub/api';
+import { aiLine, creatorCounts, errorWording, formatDate, formatSize, nonAffiliation, profileWords, ratingBasis, ratingSummary, words } from '../../lib/hub/wording';
 
 const id = Astro.params.pack_id;
 const invalid = !isUuid(id);
@@ -21,23 +24,29 @@ hubResponseHeaders(Astro.response, hub, !!missing);
 if (result && !result.ok && !missing) {
   Astro.response.status = 503;
   Astro.response.headers.set('Cache-Control', 'no-store');
+  if (result.retryAfter !== undefined) Astro.response.headers.set('Retry-After', String(result.retryAfter));
 }
 const current = pack?.versions.find(version => version.version === pack.current);
 const comments = pack ? await listComments(pack.pack_id, Astro.url.searchParams.get('comments')) : null;
 const next = comments?.ok ? comments.data.next_cursor : null;
+// The creator box and "More from" are extras: either one failing is dropped without a message.
+const [creator, others] = pack
+  ? await Promise.all([getCreator(pack.creator.creator_id), listCreatorItems(pack.creator.creator_id, null, 5)]) : [null, null];
+const more = others?.ok ? others.data.items.filter(item => item.pack_id !== pack!.pack_id).slice(0, 4) : [];
+const gated = !!pack?.creator.follow_to_download;
 const download = (version: string) => `${functionUrl(`pack-hub/packs/${pack!.pack_id}/download`)}?v=${encodeURIComponent(version)}`;
 const appLink = hub.state === 'open' && pack && isUuid(pack.pack_id) ? 'flowmaster://pack/' + pack.pack_id : null;
 ---
-<HubLayout title={pack?.title ?? 'Pack'} hub={hub} noindex={closed || !!missing || !!(result && !result.ok)}>
-  {missing ? <><h1>Pack unavailable</h1><p>{words.packMissing}</p><p><a href="/packs/">Pack hub</a></p></>
+<HubLayout title={pack?.title ?? 'Kit'} hub={hub} noindex={closed || !!missing || !!(result && !result.ok)}>
+  {missing ? <><h1>Kit unavailable</h1><p>{words.packMissing}</p><p><a href="/kits/">Kit hub</a></p></>
     : closed ? <HubClosed hub={hub} />
-    : !pack || !current ? <><h1>Pack unavailable</h1><p role="alert" class="hub-error">{errorWording(result && !result.ok ? result.code : 'internal_error')}</p></>
-    : <article data-pack-id={pack.pack_id}>
+    : !pack || !current ? <><h1>Kit unavailable</h1><p role="alert" class="hub-error">{errorWording(result && !result.ok ? result.code : 'internal_error')}</p></>
+    : <article data-pack-id={pack.pack_id} data-follow-creator={gated ? pack.creator.creator_id : undefined}>
       <h1>{pack.title}</h1>
-      <p><a href={`/packs/games/${pack.game.game_id}/`}>{pack.game.display_name}</a></p>
+      <p><CreatorChip creator={pack.creator} /></p>
+      <p><a href={`/kits/games/${pack.game.game_id}/`}>{pack.game.display_name}</a></p>
       <p>{nonAffiliation(pack.game)}</p>
       <dl>
-        <dt>Uploader</dt><dd>{pack.uploader_handle}</dd>
         <dt>Author</dt><dd>{pack.author_display}</dd>
         {pack.license !== null && <><dt>License</dt><dd>{pack.license}</dd></>}
         {pack.min_engine_version !== null && <><dt>Minimum engine version</dt><dd>{pack.min_engine_version}</dd></>}
@@ -49,17 +58,20 @@ const appLink = hub.state === 'open' && pack && isUuid(pack.pack_id) ? 'flowmast
       <p>{words.grade}</p>
       <p>{aiLine(pack.ai_assistance)}</p>
       <section class="hub-trust" aria-label="Uploader and file digest">
-        <p>Uploaded by {pack.uploader_handle}</p>
+        <p><CreatorChip creator={pack.creator} /></p>
         <p>{words.digest}</p>
         <Digest sha256={current.sha256} label="SHA-256 of the current version" />
         <p>{words.listing}</p>
       </section>
-      <section aria-label="Get this pack">
+      <section aria-label="Get this kit">
         {hub.state === 'read_only' && <p class="hub-maintenance">{words.read_only}</p>}
         <div class="hub-actions">
-          <a class="hub-button" rel="nofollow noindex" href={download(pack.current)} aria-label={`Download .fmdt (${formatSize(current.size)}): ${pack.title}`}>Download .fmdt ({formatSize(current.size)})</a>
+          {gated
+            ? <button type="button" disabled data-gated-download={pack.current} data-follow-label={`Follow @${pack.creator.handle} to download`} data-file-label={`.fmdt (${formatSize(current.size)})`}>Follow @{pack.creator.handle} to download .fmdt ({formatSize(current.size)})</button>
+            : <a class="hub-button" rel="nofollow noindex" href={download(pack.current)} aria-label={`Download .fmdt (${formatSize(current.size)}): ${pack.title}`}>Download .fmdt ({formatSize(current.size)})</a>}
           {appLink && <a class="hub-button" href={appLink} aria-label={`Open in Flowmaster: ${pack.title}`}>Open in Flowmaster</a>}
         </div>
+        {gated && <><p>{profileWords.gated(pack.creator.handle)}</p><p id="download-error" class="hub-error" role="alert"></p></>}
         <p>{words.import}</p>
         {appLink && <p>{words.app}</p>}
       </section>
@@ -67,17 +79,27 @@ const appLink = hub.state === 'open' && pack && isUuid(pack.pack_id) ? 'flowmast
         <h2 id="versions-title">Versions</h2>
         <ul>{pack.versions.map(version => <li>
           <h3>Version {version.version}</h3>
-          <p>Uploaded by {pack.uploader_handle}</p>
           <p>{formatSize(version.size)} · <time datetime={version.published_at}>{formatDate(version.published_at)}</time></p>
           <Digest sha256={version.sha256} label={`SHA-256 of version ${version.version}`} />
-          <a rel="nofollow noindex" href={download(version.version)} aria-label={`Download .fmdt (${formatSize(version.size)}): ${pack.title}, version ${version.version}`}>Download .fmdt ({formatSize(version.size)})</a>
+          {gated
+            ? <button type="button" disabled data-gated-download={version.version} data-follow-label={`Follow @${pack.creator.handle} to download`} data-file-label={`.fmdt (${formatSize(version.size)}), version ${version.version}`}>Follow @{pack.creator.handle} to download .fmdt ({formatSize(version.size)})</button>
+            : <a rel="nofollow noindex" href={download(version.version)} aria-label={`Download .fmdt (${formatSize(version.size)}): ${pack.title}, version ${version.version}`}>Download .fmdt ({formatSize(version.size)})</a>}
         </li>)}</ul>
       </section>
+      {creator?.ok && <section class="hub-card hub-creator-box" aria-label="Creator">
+        <Avatar sha256={creator.data.avatar?.sha256 ?? null} handle={creator.data.handle} size={56} />
+        <div><p><strong>@{creator.data.handle}</strong></p><p>{creatorCounts(creator.data.counts)}</p></div>
+        <a class="hub-button" href={creatorPath(creator.data.creator_id)}>View profile</a>
+      </section>}
+      {more.length > 0 && <section aria-labelledby="more-title">
+        <h2 id="more-title">More from @{pack.creator.handle}</h2>
+        <ul>{more.map(item => <li><a href={`/kits/${item.pack_id}/`}>{item.title}</a> · {item.game_name}</li>)}</ul>
+      </section>}
       <section aria-labelledby="rating-title">
         <h2 id="rating-title">Rating</h2>
         <p>{ratingSummary(pack.rating.average, pack.rating.count)}</p>
         <p>{ratingBasis(pack.rating.count)}</p>
-        <p data-signed-out-rating><a href={`/packs/age/?next=/packs/${pack.pack_id}/`}>{words.signInRating}</a></p>
+        <p data-signed-out-rating><a href={`/kits/age/?next=/kits/${pack.pack_id}/`}>{words.signInRating}</a></p>
         <p>{words.ratingExplanation}</p>
         <p id="rating-reason" hidden></p>
         <p id="rating-error" class="hub-error" role="alert"></p>
@@ -93,15 +115,15 @@ const appLink = hub.state === 'open' && pack && isUuid(pack.pack_id) ? 'flowmast
       <section aria-labelledby="comments-title">
         <h2 id="comments-title">Comments</h2>
         {comments?.ok ? comments.data.items.length > 0 ? <ul>{comments.data.items.map(comment => <li><article>
-          <h3>{comment.handle}</h3>
+          <h3>{comment.creator ? <CreatorChip creator={comment.creator} /> : comment.handle}</h3>
           <p class="hub-text">{comment.body}</p>
           <p><time datetime={comment.created_at}>{formatDate(comment.created_at)}</time></p>
-          <a href={`/packs/report/?pack=${pack.pack_id}&comment=${comment.comment_id}`}>Report this comment</a>
+          <a href={`/kits/report/?pack=${pack.pack_id}&comment=${comment.comment_id}`}>Report this comment</a>
         </article></li>)}</ul> : <p>No comments yet.</p>
           : <p class="hub-error" role="alert">{comments && !comments.ok && comments.status === 400 ? errorWording(comments.code) : words.commentsError}</p>}
-        {next !== null && <nav aria-label="Comment pagination"><a href={`/packs/${pack.pack_id}/?comments=${encodeURIComponent(next)}`}>More comments</a></nav>}
+        {next !== null && <nav aria-label="Comment pagination"><a href={`/kits/${pack.pack_id}/?comments=${encodeURIComponent(next)}`}>More comments</a></nav>}
         <p id="comment-error" class="hub-error" role="alert"></p>
-        <p id="hub-profile-required" hidden><a href="/packs/submit/">Complete your pack hub profile.</a></p>
+        <p id="hub-profile-required" hidden><a href="/kits/submit/">Complete your kit hub profile.</a></p>
         <form id="hub-comment" hidden aria-describedby="comment-error">
           <fieldset disabled>
             <label for="hub-comment-body">Your comment</label>
@@ -111,7 +133,7 @@ const appLink = hub.state === 'open' && pack && isUuid(pack.pack_id) ? 'flowmast
           </fieldset>
         </form>
       </section>
-      <p><a href={`/packs/report/?pack=${pack.pack_id}`}>Report this pack</a></p>
+      <p><a href={`/kits/report/?pack=${pack.pack_id}`}>Report this kit</a></p>
     </article>}
 </HubLayout>
 <script>

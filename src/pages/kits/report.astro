@@ -2,47 +2,56 @@
 export const prerender = false;
 import HubLayout from '../../layouts/HubLayout.astro';
 import HubClosed from '../../components/hub/HubClosed.astro';
-import { LIMITS } from '../../data/pack-hub-contract';
+import { LIMITS, PROFILE_REPORT_FIELDS } from '../../data/pack-hub-contract';
 import { getHubState, hubIsClosed, hubResponseHeaders, type HubState } from '../../lib/hub/state';
 import { validReportQuery, hubAgeLink } from '../../lib/hub/return';
-import { getPack } from '../../lib/hub/api';
-import { errorWording, nonAffiliation, reportReasons, words } from '../../lib/hub/wording';
+import { getCreator, getPack } from '../../lib/hub/api';
+import { errorWording, nonAffiliation, profileFieldLabels, profileWords, reportReasons, words } from '../../lib/hub/wording';
 import policy from '../../data/pack-hub-policy.json';
 const invalid = !validReportQuery(Astro.url.searchParams);
 const hub: HubState = invalid ? { state: 'not_open', waiting: 'invalid_query', limits: null, retryAfter: null } : await getHubState();
 const closed = !invalid && hubIsClosed(hub);
-const id = Astro.url.searchParams.get('pack')!;
+const creatorId = Astro.url.searchParams.get('creator');
 const comment = Astro.url.searchParams.get('comment');
-const result = invalid || closed ? null : await getPack(id);
+const field = Astro.url.searchParams.get('field') ?? 'profile';
+const result = invalid || closed || creatorId !== null ? null : await getPack(Astro.url.searchParams.get('pack')!);
+const creatorResult = invalid || closed || creatorId === null ? null : await getCreator(creatorId);
 const pack = result?.ok ? result.data : null;
-const missing = invalid || (result && !result.ok && result.status === 404);
+const creator = creatorResult?.ok ? creatorResult.data : null;
+const failed = [result, creatorResult].find(answer => answer && !answer.ok);
+const target = pack ? (comment ? `a comment on ${pack.title}` : pack.title) : creator ? `@${creator.handle}` : null;
+const missing = invalid || (!!failed && !failed.ok && (failed.status === 404 || failed.status === 410));
 hubResponseHeaders(Astro.response, hub, !!missing);
 Astro.response.headers.set('Cache-Control', 'private, no-store');
-if (result && !result.ok && !missing) Astro.response.status = 503;
+if (failed && !missing) Astro.response.status = 503;
 const agentEmail = policy.dmcaAgent.email.includes('{{OWNER:') ? null : policy.dmcaAgent.email;
 ---
-<HubLayout title={pack ? `Report: ${pack.title}` : 'Report a pack or comment'} hub={hub} noindex>
+<HubLayout title={target ? `Report: ${target}` : 'Report a kit, comment or profile'} hub={hub} noindex>
   <div id="hub-content">
-  {missing ? <><h1>Report unavailable</h1><p>{words.reportMissing}</p><a href="/packs/">Pack hub</a></>
+  {missing ? <><h1>Report unavailable</h1><p>{creatorId !== null ? profileWords.missing : words.reportMissing}</p><a href="/kits/">Kit hub</a></>
     : closed ? <HubClosed hub={hub} />
-    : !pack ? <><h1>Report unavailable</h1><p class="hub-error" role="alert">{errorWording(result && !result.ok ? result.code : 'internal_error')}</p></>
-    : <article id="hub-report" data-pack-id={pack.pack_id} data-comment-id={comment ?? ''}>
-      <h1>Report {comment ? `a comment on ${pack.title}` : pack.title}</h1>
-      <p>{nonAffiliation(pack.game)}</p>
+    : !target ? <><h1>Report unavailable</h1><p class="hub-error" role="alert">{errorWording(failed && !failed.ok ? failed.code : 'internal_error')}</p></>
+    : <article id="hub-report" data-pack-id={pack?.pack_id} data-comment-id={comment ?? ''} data-creator-id={creator?.creator_id}>
+      <h1>Report {target}</h1>
+      {pack && <p>{nonAffiliation(pack.game)}</p>}
       {hub.state === 'read_only' && <p class="hub-maintenance">{words.read_only}</p>}
       <div id="hub-signed-out">
         <p><a id="hub-signin" href={hubAgeLink(Astro.url.pathname + Astro.url.search)}>Sign in to report</a></p>
-        <p><a href="/packs/takedown/">{words.reportCopyright}</a></p>
+        <p><a href="/kits/takedown/">{words.reportCopyright}</a></p>
         {agentEmail && <p>For notices of any kind: <a href={`mailto:${agentEmail}`}>{agentEmail}</a></p>}
       </div>
       <p id="report-error" class="hub-error" role="alert" tabindex="-1"></p>
       <p id="report-result" tabindex="-1"></p>
       <form id="report-form" hidden aria-describedby="report-error">
         <fieldset disabled={hub.state !== 'open'} aria-describedby="report-error">
+          {creator && <>
+            <label for="report-field">What on this profile?</label>
+            <select id="report-field">{PROFILE_REPORT_FIELDS.map(value => <option value={value} selected={value === field}>{profileFieldLabels[value]}</option>)}</select>
+          </>}
           <legend>Reason for reporting</legend>
           {reportReasons.map(reason => <div>
             <label><input type="radio" name="reason" value={reason.code} required aria-describedby={reason.code === 'copyright' ? 'copyright-hint report-error' : 'report-error'} />{reason.label}</label>
-            {reason.code === 'copyright' && <p id="copyright-hint"><a href="/packs/takedown/">{words.reportCopyright}</a></p>}
+            {reason.code === 'copyright' && <p id="copyright-hint"><a href="/kits/takedown/">{words.reportCopyright}</a></p>}
           </div>)}
           <label for="report-note">Note (optional)</label>
           <textarea id="report-note" maxlength={LIMITS.report_note_max} aria-describedby="report-count report-error"></textarea>
@@ -52,6 +61,6 @@ const agentEmail = policy.dmcaAgent.email.includes('{{OWNER:') ? null : policy.d
       </form>
     </article>}
   </div>
-  <p><small>Pack hub policies: <a href="/packs/rules/">Community rules</a> · <a href="/packs/takedown/">Copyright and takedown</a> · <a href="/packs/privacy/">Privacy notice</a> · <a href="/packs/age/">Age notice</a></small></p>
+  <p><small>Kit hub policies: <a href="/kits/rules/">Community rules</a> · <a href="/kits/takedown/">Copyright and takedown</a> · <a href="/kits/privacy/">Privacy notice</a> · <a href="/kits/age/">Age notice</a></small></p>
 </HubLayout>
 <script>import '../../scripts/hub/report';</script>

@@ -39,3 +39,35 @@
 .hub-shell dialog { max-width: min(34rem, 90vw); margin: auto; padding: 1.5rem; color: var(--ink); background: var(--ground-2); border: 1px solid var(--rule-strong); border-radius: .4rem; }
 .hub-shell dialog::backdrop { background: rgb(0 0 0 / .75); }
 @media (max-width: 480px) { .hub-shell dl { grid-template-columns: 1fr; gap: .25rem; } .hub-shell dd { margin-bottom: .65rem; } }
+/* Creator profiles. An accent is one of the contract's presets, chosen by id and never by a server colour. */
+.hub-shell [data-accent] { --accent: #f5d440; --accent-ink: #111111; }
+.hub-shell [data-accent='ember'] { --accent: #ff7a50; }
+.hub-shell [data-accent='sun'] { --accent: #ffad33; }
+.hub-shell [data-accent='lime'] { --accent: #a3e635; }
+.hub-shell [data-accent='mint'] { --accent: #3ddc97; }
+.hub-shell [data-accent='sky'] { --accent: #4cc3ff; }
+.hub-shell [data-accent='iris'] { --accent: #a99bff; }
+.hub-shell [data-accent='rose'] { --accent: #ff7d9c; }
+.hub-shell .hub-creator-head, .hub-shell .hub-creator-box { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start; }
+.hub-shell .hub-creator-head { border-top: 4px solid var(--accent); }
+.hub-creator-about { flex: 1 1 18rem; min-width: 0; }
+.hub-creator-box > div { flex: 1 1 12rem; }
+.hub-shell button.hub-accent, .hub-shell .hub-button.hub-accent { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.hub-shell a.hub-accent:hover { color: var(--accent-ink); }
+.hub-avatar { display: inline-flex; flex: none; align-items: center; justify-content: center; border-radius: 50%; border: 1px solid var(--rule-strong); background: var(--ground-3); color: var(--ink-2); font-weight: 700; object-fit: cover; }
+.hub-avatar-32 { width: 32px; height: 32px; font-size: .7rem; }
+.hub-avatar-56 { width: 56px; height: 56px; font-size: 1.1rem; }
+.hub-avatar-96 { width: 96px; height: 96px; font-size: 1.8rem; border-width: 2px; }
+.hub-shell .hub-creator-head .hub-avatar { border-color: var(--accent); }
+.hub-chip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.hub-pill { display: inline-block; border: 1px solid var(--rule-strong); border-radius: 999px; padding: .05rem .55rem; font-size: .75rem; }
+.hub-shell .hub-links { display: flex; flex-wrap: wrap; gap: .75rem; list-style: none; padding: 0; }
+.hub-shell .hub-links li { margin: 0; overflow-wrap: anywhere; }
+.hub-shell .hub-swatches { display: flex; flex-wrap: wrap; gap: .75rem; }
+.hub-swatches label { display: inline-flex; align-items: center; gap: .35rem; margin: 0; }
+.hub-swatch { display: inline-block; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); }
+.hub-shell .hub-crop { display: block; width: 256px; height: 256px; max-width: 100%; touch-action: none; cursor: grab; border: 1px solid var(--rule-strong); }
+.hub-shell input[type='range'] { display: block; width: min(100%, 16rem); accent-color: var(--yellow); }
+.hub-shell .hub-link-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-block: .5rem; }
+.hub-link-row label { flex: 0 0 6rem; margin: 0; }
+.hub-link-row input { flex: 1 1 10rem; min-width: 0; }

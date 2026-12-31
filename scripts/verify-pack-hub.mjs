@@ -131,15 +131,15 @@ try {
   assert.equal(wording.errorWording('<untrusted>'), wording.words.unknown);
   assert.equal(wording.errorWording('__proto__'), wording.words.unknown);
   assert.equal(wording.nonAffiliation({ display_name: 'A game', publisher_name: null }), 'Not affiliated with, sponsored by, or endorsed by the publisher of A game.');
-  assert.match(wording.errorWording('pack_rejected', { reason: 'audio_not_allowed', limits: meta.limits }), /visual-only packs.*today's 5 uploads/);
+  assert.match(wording.errorWording('pack_rejected', { reason: 'audio_not_allowed', limits: meta.limits }), /visual-only kits.*today's 5 uploads/);
   assert.equal(wording.errorWording('body_invalid', { limits: meta.limits }), 'A comment must be between 1 and 60 characters.'); checks++;
   const returns = await moduleFor('return');
   const sha = 'a'.repeat(64);
-  const submitPath = `/packs/submit?pack=${id}&v=1.2.3%2Bbuild.1&sha256=${sha}`;
-  for (const path of ['/packs/', '/packs/mine/', `/packs/${id}/`, `/packs/report/?pack=${id}`, `/packs/report/?pack=${id}&comment=${id}`, submitPath]) {
+  const submitPath = `/kits/submit?pack=${id}&v=1.2.3%2Bbuild.1&sha256=${sha}`;
+  for (const path of ['/kits/', '/kits/mine/', `/kits/${id}/`, `/kits/report/?pack=${id}`, `/kits/report/?pack=${id}&comment=${id}`, submitPath]) {
     assert.equal(returns.validateHubReturn(path), path); checks++;
   }
-  for (const path of ['https://evil.test/packs/mine/', '//evil.test/packs/mine/', '/account', '/packs/mine/#x', '/packs/mine/?token=x', '/packs/submit/../mine/', '/packs/%6dine/', '/packs/report/', `/packs/report/?pack=${id}&pack=${id}`, `/packs/report/?pack=${id}&x=y`, `/packs/report/?pack=${id}&comment=INVALID`, `/packs/${id.toUpperCase()}/`, '/packs/submit?v=1.2.3+build.1', '/packs/mine/\\evil']) {
+  for (const path of ['https://evil.test/packs/mine/', '//evil.test/packs/mine/', '/account', '/kits/mine/#x', '/kits/mine/?token=x', '/kits/submit/../mine/', '/kits/%6dine/', '/kits/report/', `/kits/report/?pack=${id}&pack=${id}`, `/kits/report/?pack=${id}&x=y`, `/kits/report/?pack=${id}&comment=INVALID`, `/kits/${id.toUpperCase()}/`, '/kits/submit?v=1.2.3+build.1', '/kits/mine/\\evil']) {
     assert.equal(returns.validateHubReturn(path), null, path); checks++;
   }
   assert.equal(returns.submitLinkDetails(new URLSearchParams(submitPath.split('?')[1])).v, '1.2.3+build.1');
@@ -188,12 +188,12 @@ try {
     const rejected = uploads.uploadFile(client, file, new AbortController().signal, () => {}); await Promise.resolve();
     Object.assign(xhrs.at(-1), { status: 422, responseText: JSON.stringify({ error: 'pack_rejected', reason: 'audio_not_allowed' }) }); xhrs.at(-1).onload();
     const refusal = await rejected;
-    assert.match(wording.errorWording(refusal.code, { ...refusal, limits: meta.limits }), /visual-only packs.*today's 5 uploads/); checks++;
+    assert.match(wording.errorWording(refusal.code, { ...refusal, limits: meta.limits }), /visual-only kits.*today's 5 uploads/); checks++;
   } finally { globalThis.XMLHttpRequest = originalXHR; }
   // Run the actual age script with a small in-memory DOM and AuthKit boundary.
   const savedGlobals = Object.fromEntries(['document', 'window', 'location', 'sessionStorage', '__hubBrowserStub', '__hubAuthStub', '__hubAccountStub'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   try {
-    async function ageCase({ year, month = '1', cookie = '', marker = false, user = false, next = '/packs/mine/', apiReady = true } = {}) {
+    async function ageCase({ year, month = '1', cookie = '', marker = false, user = false, next = '/kits/mine/', apiReady = true } = {}) {
       const elements = new Map(); const events = new Map(); const writes = []; const navigations = []; const auth = []; let focused = null; let pageChecks = 0;
       class Element {
         constructor() { this.children = []; this.handlers = new Map(); this.value = ''; this.hidden = false; this.textContent = ''; }
@@ -227,7 +227,7 @@ try {
     const currentYear = new Date().getFullYear();
     let age = await ageCase({ year: String(currentYear - 12) });
     assert.equal(age.auth.length, 0); await age.elements.get('hub-age-form').fire('submit');
-    assert.deepEqual(age.cookieWrites, ['fm_hub_age_blocked=1; Path=/packs; SameSite=Lax; Secure']);
+    assert.deepEqual(age.cookieWrites, ['fm_hub_age_blocked=1; Path=/kits; SameSite=Lax; Secure']);
     assert.equal(age.writes.length, 0); assert.equal(age.focused().textContent, wording.words.ageBlocked);
     assert.equal(age.elements.get('birth-year').value, '');
     age.events.get('pageshow')(); assert.equal(age.focused().textContent, wording.words.ageBlocked); checks++;
@@ -242,7 +242,7 @@ try {
     await age.elements.get('age-signin').fire('click'); await age.elements.get('age-signup').fire('click');
     assert.deepEqual(age.auth, ['open', 'signIn', 'signUp']); checks++;
     age = await ageCase({ marker: true, user: true, next: '//evil.test' });
-    assert.deepEqual(age.navigations, ['/packs/']); assert.equal(age.storage.get('fm_hub_return'), '/packs/'); checks++;
+    assert.deepEqual(age.navigations, ['/kits/']); assert.equal(age.storage.get('fm_hub_return'), '/kits/'); checks++;
     age = await ageCase({ marker: true, apiReady: false });
     assert.equal(age.elements.get('age-result').textContent, wording.words.signInUnavailable); assert.equal(age.auth.length, 0); checks++;
     // Exercise actual My packs rendering, allowed actions, confirmation, revisions, and stale reload.
@@ -259,7 +259,7 @@ try {
       showModal() { this.open = true; }
       close() { this.open = false; return this.fire('close'); }
     }
-    for (const id of ['mine-title', 'mine-content', 'mine-error', 'mine-loading', 'mine-packs', 'mine-empty', 'mine-comments', 'mine-more', 'mine-confirm', 'confirm-title', 'confirm-description', 'comments-loading', 'comments-empty']) elements.set(id, new MineElement());
+    for (const id of ['mine-title', 'mine-content', 'mine-error', 'mine-loading', 'mine-packs', 'mine-empty', 'mine-comments', 'mine-more', 'mine-confirm', 'confirm-title', 'confirm-description', 'comments-loading', 'comments-empty', 'mine-profile', 'mine-profile-text']) elements.set(id, new MineElement());
     Object.assign(globalThis, {
       document: { createElement: tag => new MineElement(tag), querySelectorAll: () => [], get activeElement() { return focused; } },
       __hubBrowserStub: { $: id => elements.get(id), announce() {}, browserPage: async () => ({ state: 'open' }), signedIn: async () => ({}), signInPrompt() {}, freeze: () => false },
@@ -276,6 +276,7 @@ try {
     globalThis.__hubAccountStub = async (_client, operation, fields) => {
       calls.push({ operation, fields });
       if (operation === 'my_submissions') return { ok: true, data: { items: rows } };
+      if (operation === 'profile_get') return { ok: true, data: { profile: null } };
       if (operation === 'my_comments') return { ok: true, data: { items: [{ comment_id: id, pack_id: id, state: 'approved', revision: 7, created_at: base.created_at }, { comment_id: id, pack_id: id, state: 'author_deleted', revision: 8, created_at: base.created_at }], next_cursor: null } };
       return stale ? { ok: false, code: 'stale', status: 409 } : { ok: true, data: {} };
     };
@@ -285,6 +286,7 @@ try {
     const list = elements.get('mine-packs');
     assert.deepEqual(list.children.map(row => row.querySelectorAll('button').map(button => button.textContent)), [['Cancel'], ['Cancel'], ['Cancel'], ['Withdraw'], ['Restore'], [], [], []]);
     assert.equal(elements.get('mine-comments').children.length, 1); checks++;
+    assert.equal(elements.get('mine-profile-text').textContent, "You don't have a creator profile yet."); checks++;
     const button = list.children[3].querySelectorAll('button')[0];
     let pendingAction = button.fire('click');
     assert.equal(elements.get('mine-confirm').open, true);
@@ -303,6 +305,70 @@ try {
     assert.equal(calls.filter(call => call.operation === 'comment_delete_own').length, 0); assert.equal(focused, commentButton); checks++;
   } finally {
     for (const [key, descriptor] of Object.entries(savedGlobals)) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key]; }
+  }
+  // ── creator profiles ──
+  const creatorId = '99999999-8888-7777-6666-555555555555';
+  for (const path of ['/kits/profile', '/kits/creators/sample', `/kits/creators/id/${creatorId}`, `/kits/report/?creator=${creatorId}`, `/kits/report/?creator=${creatorId}&field=bio`]) {
+    assert.equal(returns.validateHubReturn(path), path); checks++;
+  }
+  for (const path of ['/kits/profile?x=1', '/kits/creators/NO', '/kits/creators/id/nope', `/kits/report/?creator=${creatorId}&pack=${id}`, `/kits/report/?creator=${creatorId}&field=secret`, `/kits/report/?creator=${creatorId}&comment=${id}`]) {
+    assert.equal(returns.validateHubReturn(path), null, path); checks++;
+  }
+  {
+    // A save sends only what was edited, and an avatar goes as exactly the raw pixel count.
+    const helpers = await moduleFor('profile');
+    const filled = { bio: 'Hello', links: { youtube: 'sample' }, accent: 'default', featured: [], showCount: true, followToDownload: false };
+    assert.equal(helpers.profilePatch(filled, { ...filled, links: { youtube: 'sample', twitch: '' } }), null);
+    assert.deepEqual(helpers.profilePatch(filled, { ...filled, bio: '  ', followToDownload: true }), { bio: null, follow_to_download: true });
+    assert.equal(helpers.linkProblem({ youtube: 'https://evil.test' }), 'youtube');
+    assert.equal(helpers.linkProblem({ youtube: 'aaa', twitch: 'bbbb', tiktok: 'cc', x: 'd', instagram: 'e', kick: 'fff' }), 'too_many'); checks++;
+    const sent = [];
+    globalThis.fetch = async (url, init) => { sent.push({ url, init }); return response({ avatar: { state: 'pending', sha256: 'a'.repeat(64) } }, 201); };
+    const uploaded = await account.uploadAvatar({ getAccessToken: async () => 'fresh' }, new Uint8Array(196_608));
+    assert.deepEqual(uploaded, { ok: true, state: 'pending' });
+    assert.equal(sent[0].url, 'https://hub.test/functions/v1/pack-hub-avatar?fmt=rgb8_256');
+    assert.equal(sent[0].init.body.length, 196_608);
+    assert.equal(sent[0].init.headers['Content-Type'], 'application/octet-stream'); checks++;
+    const links = (await moduleFor('creator')).safeLinks([{ platform: 'x', handle: 'sample', url: 'https://evil.test' }, { platform: 'evil', handle: 'a' }, { platform: 'x', handle: 'a/b' }]);
+    assert.deepEqual(links, [{ platform: 'x', handle: 'sample', url: 'https://x.com/sample' }]); checks++;
+  }
+  {
+    // Follow-to-download: follow, ticket, download — and a refusal never falls back to the plain link.
+    const saved = Object.fromEntries(['document', 'location', '__hubAccountStub'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+    try {
+      const button = { dataset: { gatedDownload: '1.2.3', followLabel: 'Follow @sample to download', fileLabel: '.fmdt (1 KiB)' }, disabled: true, textContent: '',
+        addEventListener(_name, handler) { this.click = handler; } };
+      const error = { textContent: '' };
+      const went = []; const calls = []; let answer = { ok: true, data: { ticket: 'c'.repeat(64), expires_in: 120 } }; let mine = null;
+      Object.assign(globalThis, {
+        document: { querySelectorAll: () => [button], querySelector: () => ({ dataset: { followCreator: creatorId } }), getElementById: () => error },
+        location: { assign: url => went.push(url) },
+        __hubAccountStub: async (_client, operation, fields) => {
+          calls.push([operation, fields]);
+          if (operation === 'profile_get') return { ok: true, data: { profile: mine } };
+          return operation === 'follow_state' ? { ok: true, data: { following: false } } : operation === 'follow_set' ? { ok: true, data: { following: true } } : answer;
+        },
+      });
+      const test = String(++caseId); configurations.set(test, { mockAccount: true });
+      const { gatedDownloads } = await import(new URL(`src/scripts/hub/download.ts?hubtest=${test}`, root));
+      await gatedDownloads(id, { getUser: () => ({}) }, () => false, () => {});
+      assert.match(button.textContent, /^Follow @sample to download/);
+      await button.click();
+      assert.deepEqual(calls.map(call => call[0]), ['follow_state', 'profile_get', 'follow_set', 'download_ticket']);
+      assert.deepEqual(went, [`https://hub.test/functions/v1/pack-hub/packs/${id}/download?v=1.2.3&t=${'c'.repeat(64)}`]);
+      assert.match(button.textContent, /^Download/); checks++;
+      answer = { ok: false, status: 403, code: 'follow_required' };
+      await button.click();
+      assert.equal(went.length, 1); assert.match(button.textContent, /^Follow/); assert.match(error.textContent, /Follow this creator/); checks++;
+      mine = { creator_id: creatorId }; answer = { ok: true, data: { ticket: 'd'.repeat(64), expires_in: 120 } }; calls.length = 0;
+      await gatedDownloads(id, { getUser: () => ({}) }, () => false, () => {});
+      assert.match(button.textContent, /^Download/);
+      await button.click();
+      assert.deepEqual(calls.map(call => call[0]), ['follow_state', 'profile_get', 'download_ticket']);
+      assert.equal(went.length, 2); checks++;
+    } finally {
+      for (const [key, descriptor] of Object.entries(saved)) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key]; }
+    }
   }
   console.log(`Pack hub: ${checks} focused checks passed (mocked API; no live account or download requests).`);
 } finally { globalThis.fetch = originalFetch; }

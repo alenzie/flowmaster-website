@@ -1,0 +1,128 @@
+---
+export const prerender = true;
+import HubBrowserShell from '../../components/hub/HubBrowserShell.astro';
+import { ACCENTS, LIMITS, LINK_PLATFORMS } from '../../data/pack-hub-contract';
+import { profileWords } from '../../lib/hub/wording';
+---
+<HubBrowserShell title="Your creator profile">
+  <h1 tabindex="-1" id="profile-title">Your creator profile</h1>
+  <p><small>Kit hub policies: <a href="/kits/rules/">Community rules</a> · <a href="/kits/privacy/">Privacy notice</a></small></p>
+  <div id="hub-signed-out" hidden><p><a id="hub-signin" class="hub-button" href="/kits/age/?next=%2Fkits%2Fprofile">Sign in to edit your profile</a></p></div>
+  <div id="profile-content" hidden>
+    <p id="profile-page-error" class="hub-error" role="alert" tabindex="-1"></p>
+    <section id="close-banner" class="hub-trust" aria-label="Account closing" hidden>
+      <p id="close-status"></p>
+      <button id="close-cancel" type="button" hidden>Keep my account</button>
+    </section>
+    <p class="hub-trust">{profileWords.publicNotice} Don't put your real name, school, town, age or phone number here.</p>
+
+    <section aria-labelledby="handle-title">
+      <h2 id="handle-title">Handle</h2>
+      <p id="handle-notice" hidden></p>
+      <form id="handle-form" aria-describedby="handle-error">
+        <fieldset>
+          <label for="handle-input">Public handle</label>
+          <input id="handle-input" autocomplete="nickname" pattern="[a-z0-9_]+" minlength={LIMITS.handle_min} maxlength={LIMITS.handle_max} required aria-describedby="handle-help handle-error" />
+          <p id="handle-help">{LIMITS.handle_min} to {LIMITS.handle_max} characters: lowercase a-z, 0-9 and _. If you change it, the old address forwards to you for {LIMITS.handle_reserve_days} days and nobody else can take the old handle in that time.</p>
+          <label id="handle-age-row"><input id="handle-age" type="checkbox" />I am 13 or older</label>
+          <label id="handle-rules-row"><input id="handle-rules" type="checkbox" />I have read the <a href="/kits/rules/">community rules</a></label>
+          <p id="handle-error" class="hub-error" role="alert" tabindex="-1"></p>
+          <button type="submit">Save handle</button>
+        </fieldset>
+      </form>
+    </section>
+
+    <div id="profile-rest" hidden>
+      <p><a id="profile-public" href="/kits/">View my public page</a></p>
+      <p id="profile-hidden" class="hub-maintenance" hidden>Flowmaster has hidden your profile. Only your handle and kits are public.</p>
+
+      <section aria-labelledby="avatar-title">
+        <h2 id="avatar-title">Avatar</h2>
+        <img id="avatar-current" class="hub-avatar hub-avatar-96" width="96" height="96" alt="Your current avatar" hidden />
+        <p id="avatar-none">No avatar yet.</p>
+        <p id="avatar-notice" hidden></p>
+        <button id="avatar-withdraw" type="button" hidden>Withdraw the waiting avatar</button>
+        <form id="avatar-form" aria-describedby="avatar-help avatar-error">
+          <fieldset>
+            <label for="avatar-file">Choose a PNG or JPEG</label>
+            <input id="avatar-file" type="file" accept="image/png,image/jpeg" aria-describedby="avatar-help avatar-error" />
+            <p id="avatar-help">You crop it to a square here. We store a {LIMITS.avatar_px}×{LIMITS.avatar_px} copy with all photo data removed. Every new avatar is reviewed before it appears.</p>
+            <div id="avatar-crop" hidden>
+              <canvas id="avatar-canvas" class="hub-crop" width={LIMITS.avatar_px} height={LIMITS.avatar_px} role="img" aria-label="Cropped avatar preview"></canvas>
+              <label for="crop-zoom">Zoom</label><input id="crop-zoom" type="range" min="100" max="400" value="100" />
+              <label for="crop-x">Left to right</label><input id="crop-x" type="range" min="0" max="100" value="50" />
+              <label for="crop-y">Top to bottom</label><input id="crop-y" type="range" min="0" max="100" value="50" />
+              <button type="submit">Upload avatar</button>
+              <button id="avatar-discard" type="button">Cancel</button>
+            </div>
+            <p id="avatar-error" class="hub-error" role="alert" tabindex="-1"></p>
+            <button id="avatar-remove" type="button" hidden>Remove avatar</button>
+          </fieldset>
+        </form>
+      </section>
+
+      <form id="details-form" aria-describedby="details-error">
+        <fieldset>
+          <legend>About you</legend>
+          <label for="bio-input">Bio (plain text, no links)</label>
+          <textarea id="bio-input" maxlength={LIMITS.bio_max} aria-describedby="bio-count details-error"></textarea>
+          <p id="bio-count"></p>
+          <p id="bio-notice" hidden></p>
+          <button id="bio-withdraw" type="button" hidden>Withdraw the waiting bio</button>
+
+          <h2 id="links-title">Links (up to {LIMITS.links_max})</h2>
+          <p>Type your name on that site; we build the link. Any other web address is refused.</p>
+          {LINK_PLATFORMS.map(platform => <div class="hub-link-row">
+            <label for={`link-${platform.id}`}>{platform.label}</label>
+            <span>{platform.url_prefix.replace('https://', '').replace('www.', '')}</span>
+            <input id={`link-${platform.id}`} data-platform={platform.id} autocomplete="off" spellcheck="false" aria-describedby="details-error" />
+          </div>)}
+          <p id="links-notice" hidden></p>
+          <button id="links-withdraw" type="button" hidden>Withdraw the waiting links</button>
+
+          <h2>Look</h2>
+          <div class="hub-swatches" role="radiogroup" aria-label="Accent colour">
+            {ACCENTS.map(accent => <label><input type="radio" name="accent" value={accent.id} /><span class="hub-swatch" data-accent={accent.id} aria-hidden="true"></span>{accent.id}</label>)}
+          </div>
+          <div id="featured-block">
+            <p id="featured-help">Featured kits (up to {LIMITS.featured_max})</p>
+            <div id="featured-list" role="group" aria-labelledby="featured-help"></div>
+          </div>
+
+          <h2>Followers</h2>
+          <p id="follower-count"></p>
+          <label><input id="show-count" type="checkbox" />Show my follower count (counts under {LIMITS.follower_new_under} always read "New creator")</label>
+          <label><input id="follow-gate" type="checkbox" />Ask people to follow me before they can download my kits</label>
+          <p id="details-error" class="hub-error" role="alert" tabindex="-1"></p>
+          <button type="submit">Save</button>
+        </fieldset>
+      </form>
+
+      <section aria-labelledby="preview-title">
+        <h2 id="preview-title">Preview</h2>
+        <div id="preview" class="hub-card hub-creator-head" data-accent="default">
+          <div class="hub-creator-about">
+            <p><strong id="preview-handle"></strong></p>
+            <p id="preview-bio" class="hub-text"></p>
+            <ul id="preview-links" class="hub-links"></ul>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section aria-labelledby="close-title">
+      <h2 id="close-title">Close my creator account</h2>
+      <p>Your profile, kits, comments and follows are hidden at once. Deletion finishes within 45 days, or 90 days if we send you a notice that it needs longer. You can change your mind while it is waiting.</p>
+      <p>This deletes your kit hub and creator data. You keep your Flowmaster sign-in, the app and any subscription. When deletion finishes, you can't open a creator profile with this sign-in again. To delete your whole Flowmaster account, email <a href="mailto:support@flowmastersuite.com">support@flowmastersuite.com</a>.</p>
+      <form id="close-form" aria-describedby="close-error">
+        <fieldset>
+          <label for="close-confirm">Type <code id="close-phrase">close my account</code> to confirm</label>
+          <input id="close-confirm" autocomplete="off" spellcheck="false" required aria-describedby="close-error" />
+          <p id="close-error" class="hub-error" role="alert" tabindex="-1"></p>
+          <button type="submit">Close my creator account</button>
+        </fieldset>
+      </form>
+    </section>
+  </div>
+</HubBrowserShell>
+<script>import '../../scripts/hub/profile';</script>

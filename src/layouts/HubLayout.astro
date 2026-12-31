@@ -13,7 +13,7 @@ if (isSet(config.workosAuthDomain)) {
 const csp = `connect-src 'self' ${new URL(config.apiUrl).origin}${authOrigin}; img-src 'self'; object-src 'none'; base-uri 'self'`;
 Astro.response.headers.set('Content-Security-Policy', csp);
 ---
-<BaseLayout title={title} description="Community packs for Flowmaster." noindex={noindex} hubFooter>
+<BaseLayout title={title} description="Community kits for Flowmaster." noindex={noindex} hubFooter>
   <meta slot="head" http-equiv="Content-Security-Policy" content={csp} />
   <div class="wrap hub-shell" data-hub-state={hub?.state} data-hub-waiting={hub?.waiting}>
     <slot />

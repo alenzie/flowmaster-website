@@ -1,0 +1,12 @@
+---
+import Avatar from './Avatar.astro';
+import type { CreatorRef } from '../../data/pack-hub-contract';
+import { creatorPath } from '../../lib/hub/creator';
+interface Props { creator: CreatorRef; }
+const { creator } = Astro.props;
+---
+<span class="hub-chip">
+  <Avatar sha256={creator.avatar?.sha256 ?? null} handle={creator.handle} size={32} />
+  <span>by <a href={creatorPath(creator.creator_id)}>@{creator.handle}</a></span>
+  {creator.verified && <span class="hub-pill">Verified</span>}
+</span>

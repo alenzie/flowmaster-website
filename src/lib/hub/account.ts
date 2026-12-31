@@ -37,3 +37,20 @@ export async function hubAccount<O extends AccountOperation>(
   const first = await request();
   return !first.ok && first.code === 'unauthorized' ? request(true) : first;
 }
+
+export type AvatarUploadResult = { ok: true; state: 'pending' | 'live' } | { ok: false; status: number; code: string; retryAfter?: number };
+/** One POST of exactly `avatar_raw_bytes` RGB bytes. The server encodes what it stores; no image file is sent. */
+export async function uploadAvatar(client: AccountClient, pixels: Uint8Array<ArrayBuffer>): Promise<AvatarUploadResult> {
+  try {
+    const response = await fetch(functionUrl('pack-hub-avatar?fmt=rgb8_256'), {
+      method: 'POST', credentials: 'omit', cache: 'no-store',
+      headers: { Authorization: `Bearer ${await client.getAccessToken()}`, apikey: config.publishableKey, 'Content-Type': 'application/octet-stream' },
+      body: pixels, signal: AbortSignal.timeout(60_000),
+    });
+    const body: unknown = await response.json().catch(() => null);
+    if (!isObject(body)) return { ok: false, status: response.status, code: 'internal_error' };
+    if (response.ok && isObject(body.avatar) && (body.avatar.state === 'pending' || body.avatar.state === 'live')) return { ok: true, state: body.avatar.state };
+    const retry = retryAfter(response, body);
+    return { ok: false, status: response.status, code: typeof body.error === 'string' ? body.error : 'internal_error', ...(retry !== null ? { retryAfter: retry } : {}) };
+  } catch { return { ok: false, status: 503, code: 'unavailable' }; }
+}

@@ -1,0 +1,35 @@
+---
+export const prerender = false;
+import HubLayout from '../../../../layouts/HubLayout.astro';
+import HubClosed from '../../../../components/hub/HubClosed.astro';
+import { isUuid } from '../../../../data/pack-hub-contract';
+import { getHubState, hubIsClosed, hubResponseHeaders, type HubState } from '../../../../lib/hub/state';
+import { getCreator } from '../../../../lib/hub/api';
+import { handlePath } from '../../../../lib/hub/creator';
+import { errorWording, profileWords } from '../../../../lib/hub/wording';
+
+const id = Astro.params.creator_id;
+const invalid = !isUuid(id);
+const hub: HubState = invalid
+  ? { state: 'not_open', waiting: 'invalid_path', retryAfter: null, limits: null } : await getHubState();
+const closed = !invalid && hubIsClosed(hub);
+const result = invalid || closed ? null : await getCreator(id);
+if (result?.ok) {
+  // The permanent address: it forwards to wherever the creator's handle is today.
+  return new Response(null, { status: 307, headers: { Location: handlePath(result.data.handle), 'Cache-Control': 'public, s-maxage=60' } });
+}
+const deleted = !!result && !result.ok && result.status === 410;
+const missing = invalid || (!!result && !result.ok && result.status === 404);
+hubResponseHeaders(Astro.response, hub, missing);
+if (result && !missing) {
+  Astro.response.status = deleted ? 410 : 503;
+  Astro.response.headers.set('Cache-Control', 'no-store');
+}
+---
+<HubLayout title="Creator profile" hub={hub} noindex>
+  {closed ? <HubClosed hub={hub} /> : <>
+    <h1>Creator profile</h1>
+    <p>{missing ? profileWords.missing : deleted ? profileWords.deleted : errorWording(result && !result.ok ? result.code : 'internal_error')}</p>
+    <p><a href="/kits/">Kit hub</a></p>
+  </>}
+</HubLayout>

@@ -1,0 +1,8 @@
+---
+import { avatarPath } from '../../lib/hub/creator';
+interface Props { sha256: string | null; handle: string; size: 32 | 56 | 96; }
+const { sha256, handle, size } = Astro.props;
+---
+{sha256
+  ? <img class={`hub-avatar hub-avatar-${size}`} src={avatarPath(sha256)} width={size} height={size} alt="" loading="lazy" decoding="async" />
+  : <span class={`hub-avatar hub-avatar-${size}`} aria-hidden="true">{handle.slice(0, 2).toUpperCase()}</span>}

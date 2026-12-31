@@ -1,0 +1,111 @@
+---
+// The creator part of /account. It shows nothing while the kit hub is closed.
+---
+<creator-account hidden>
+  <h3>Your creator profile</h3>
+  <p data-summary></p>
+  <p data-hold hidden></p>
+  <p><a href="/kits/profile">Edit your creator profile</a></p>
+  <h3>Creators you follow</h3>
+  <ul data-follows></ul>
+  <p data-empty hidden>You don't follow any creators yet.</p>
+  <button type="button" data-more hidden>More creators</button>
+  <p data-error role="alert"></p>
+</creator-account>
+<script>
+  import type { AccountClient } from '../../lib/account';
+  import { hubAccount } from '../../lib/hub/account';
+  import { creatorPath, isCreatorRef } from '../../lib/hub/creator';
+  import { isObject } from '../../lib/hub/http';
+  import { isProfile } from '../../lib/hub/profile';
+  import { hubPolicyComplete } from '../../lib/hub/policy';
+  import { getHubState } from '../../lib/hub/state';
+  import { errorWording, formatDate, words } from '../../lib/hub/wording';
+
+  class CreatorAccount extends HTMLElement {
+    private client: AccountClient | null = null;
+    private epoch = 0;
+    private cursor: string | null = null;
+    private find = (name: string) => this.querySelector<HTMLElement>(`[data-${name}]`)!;
+
+    connectedCallback() {
+      this.find('more').addEventListener('click', () => { void this.follows(this.epoch); });
+    }
+
+    setClient(client: AccountClient | null) {
+      this.client = client; this.cursor = null; this.hidden = true;
+      this.find('follows').replaceChildren(); this.find('error').textContent = '';
+      const epoch = ++this.epoch;
+      if (client) void this.load(client, epoch);
+    }
+
+    private async load(client: AccountClient, epoch: number) {
+      // A hub that is dark at build time gets no request from this page at all.
+      if (!hubPolicyComplete()) return;
+      const hub = await getHubState();
+      if (epoch !== this.epoch || hub.state !== 'open') return;
+      const result = await hubAccount(client, 'profile_get', {});
+      if (epoch !== this.epoch || !result.ok) return;
+      const profile = isProfile(result.data.profile) ? result.data.profile : null;
+      this.hidden = false;
+      this.find('summary').textContent = profile ? `@${profile.handle}` : "You don't have a public profile yet.";
+      const hold = profile?.handle_hold ?? null;
+      this.find('hold').hidden = hold === null;
+      this.find('hold').textContent = hold === null ? '' : hold.state === 'pending'
+        ? 'Your new handle is waiting for review. Your current handle stays until then.'
+        : `A handle change was not accepted (${hold.categories.join(', ').replaceAll('_', ' ')}, ${formatDate(hold.resolved_at)}).`;
+      await this.follows(epoch);
+    }
+
+    private async follows(epoch: number) {
+      if (!this.client) return;
+      const more = this.find('more') as HTMLButtonElement;
+      more.disabled = true;
+      const result = await hubAccount(this.client, 'my_follows', { ...(this.cursor ? { cursor: this.cursor } : {}) });
+      if (epoch !== this.epoch) return;
+      more.disabled = false;
+      const data = result.ok ? result.data : null;
+      if (!data || !Array.isArray(data.items) || !(data.next_cursor === null || typeof data.next_cursor === 'string')) {
+        this.find('error').textContent = result.ok ? words.unknown : errorWording(result.code, result); return;
+      }
+      for (const row of data.items) {
+        if (isObject(row) && isCreatorRef(row.creator)) this.find('follows').append(this.row(row.creator.creator_id, row.creator.handle, epoch));
+      }
+      this.cursor = data.next_cursor;
+      more.hidden = this.cursor === null;
+      this.find('empty').hidden = this.find('follows').childElementCount !== 0;
+    }
+
+    private row(creatorId: string, handle: string, epoch: number) {
+      const item = document.createElement('li');
+      const link = document.createElement('a'); link.href = creatorPath(creatorId); link.textContent = `@${handle}`;
+      const button = document.createElement('button'); button.type = 'button'; button.textContent = 'Unfollow';
+      button.setAttribute('aria-label', `Unfollow @${handle}`);
+      button.addEventListener('click', async () => {
+        if (!this.client || epoch !== this.epoch) return;
+        button.disabled = true; this.find('error').textContent = '';
+        const result = await hubAccount(this.client, 'follow_set', { creator_id: creatorId, on: false });
+        if (epoch !== this.epoch) return;
+        if (result.ok) { item.remove(); this.find('empty').hidden = this.find('follows').childElementCount !== 0; }
+        else { button.disabled = false; this.find('error').textContent = errorWording(result.code, result); }
+      });
+      item.append(link, ' ', button);
+      return item;
+    }
+  }
+  customElements.define('creator-account', CreatorAccount);
+</script>
+<style is:global>
+  /* Global because the rows are built by the script; every rule stays under the element's own name. */
+  creator-account { display: block; margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); font-size: .95rem; }
+  creator-account[hidden], creator-account [hidden] { display: none !important; }
+  creator-account h3 { font-size: 1.15rem; margin-block: 1rem .4rem; }
+  creator-account h3:first-child { margin-top: 0; }
+  creator-account p { margin-block: .4rem; color: var(--ink-2); }
+  creator-account a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: .28em; }
+  creator-account ul { list-style: none; padding: 0; margin: 0; }
+  creator-account li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; min-height: 2.75rem; overflow-wrap: anywhere; }
+  creator-account button { padding: .35rem .8rem; border: 1px solid var(--rule-strong); border-radius: .25rem; color: var(--ink); cursor: pointer; }
+  creator-account button:disabled { opacity: .45; cursor: not-allowed; }
+  creator-account a:focus-visible, creator-account button:focus-visible { outline: 2px solid var(--yellow); outline-offset: 3px; }
+</style>

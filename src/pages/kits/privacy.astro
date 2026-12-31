@@ -1,0 +1,26 @@
+---
+export const prerender = true;
+import HubLayout from '../../layouts/HubLayout.astro';
+import policy from '../../data/pack-hub-policy.json';
+import { profileWords } from '../../lib/hub/wording';
+const { updated, version } = policy.policyDates.privacy;
+---
+<HubLayout title="Kit hub privacy notice">
+  <article class="hub-policy">
+    <h1>Privacy notice</h1>
+    <p class="hub-trust">Draft — not yet in effect.</p>
+    <p>Last updated <time datetime={updated}>{updated}</time> · Version {version}</p>
+    <ul>
+      <li><strong>What the hub stores about you:</strong> your public handle; your kit uploads and the attestations you ticked; your comments and ratings; reports you filed; your 13-or-older confirmation and the rules version you accepted; strikes and bans if they apply. If you tick the box in the app's import dialog, an "import receipt" linking your account to that kit.</li>
+      <li><strong>What it does not store:</strong> anonymous downloads store no account and no address; no date of birth is collected or stored (the age screen is a gate only).</li>
+      <li><strong>What is public:</strong> your handle beside your kits and comments; approved comments; the kit's contents (including the crop images inside the file) once published.</li>
+      <li><strong>Retention:</strong> an upload you never submit expires after 24 hours and its file is deleted; a rejected kit's file is deleted after a short holding period; unredeemed download tokens are deleted within about a day; when you delete your Flowmaster account your handle, comments, ratings, receipts and open submissions are removed, your published versions stop being distributed and a minimal record (kit, version, digest, dates) remains so installed copies can show "withdrawn". Takedown case records, strikes and bans (which may hold a one-way hash of your email address) are kept as long as needed to enforce the repeat-infringer policy and to keep the legal record.</li>
+      <li><strong>Creator profile:</strong> {profileWords.publicNotice} Public: your handle, avatar, bio, links, accent colour, featured kits, the number of kits and, if you choose to show it and it is 5 or more, the number of followers. Private: who follows whom. A creator is never told who followed them.</li>
+      <li><strong>Avatars:</strong> the picture is cropped in your browser or app; the hub stores a small re-encoded copy without photo data. Every new avatar is reviewed before it appears.</li>
+      <li><strong>Verified:</strong> {profileWords.verifiedMeaning}</li>
+      <li><strong>Closing your creator account:</strong> your profile, kits, comments and follows are hidden at once. Deletion finishes within 45 days, or 90 days if we send you a notice that it needs longer; a legal hold on a named account can keep it longer. You keep your Flowmaster sign-in, the app and any subscription. What remains is a minimal record, including a creator number that is never used again, and a mark on your sign-in that its creator profile was closed, so it can't open another one.</li>
+      <li><strong>Where it is stored:</strong> the hub's database and a private storage bucket operated for Flowmaster.</li>
+      <li><strong>Your choices:</strong> delete comments; withdraw a version; delete your account on <a href="/account">your account page</a>; close your creator account on <a href="/kits/profile">your profile page</a>; contact <a href="mailto:support@flowmastersuite.com">support@flowmastersuite.com</a>.</li>
+    </ul>
+  </article>
+</HubLayout>

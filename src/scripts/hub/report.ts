@@ -1,4 +1,4 @@
-import { LIMITS, REPORT_REASONS, isUuid, type AccountRequest, type ReportReason } from '../../data/pack-hub-contract';
+import { LIMITS, PROFILE_REPORT_FIELDS, REPORT_REASONS, isUuid, type AccountRequest, type ProfileReportField, type ReportReason } from '../../data/pack-hub-contract';
 import { hubAccount } from '../../lib/hub/account';
 import { getHubState } from '../../lib/hub/state';
 import { words, errorWording } from '../../lib/hub/wording';
@@ -24,11 +24,16 @@ async function start() {
     event.preventDefault(); if (!active || fieldset.disabled) return;
     const selected = form.querySelector<HTMLInputElement>('[name="reason"]:checked')?.value;
     if (!(REPORT_REASONS as readonly string[]).includes(selected ?? '')) return;
-    const packId = article.dataset.packId; const commentId = article.dataset.commentId;
-    if (!isUuid(packId) || (commentId && !isUuid(commentId))) return;
+    const packId = article.dataset.packId; const commentId = article.dataset.commentId; const creatorId = article.dataset.creatorId;
+    const field = form.querySelector<HTMLSelectElement>('#report-field')?.value;
+    if (commentId && !isUuid(commentId)) return;
+    const target = creatorId !== undefined
+      ? isUuid(creatorId) && (PROFILE_REPORT_FIELDS as readonly string[]).includes(field ?? '')
+        ? { target_kind: 'profile' as const, creator_id: creatorId, field: field as ProfileReportField } : null
+      : isUuid(packId) ? { target_kind: commentId ? 'comment' as const : 'pack' as const, pack_id: packId, ...(commentId ? { comment_id: commentId } : {}) } : null;
+    if (!target) return;
     const request: Omit<Extract<AccountRequest, { operation: 'report_add' }>, 'operation'> = {
-      target_kind: commentId ? 'comment' : 'pack', pack_id: packId,
-      ...(commentId ? { comment_id: commentId } : {}), reason_code: selected as ReportReason, note: note.value,
+      ...target, reason_code: selected as ReportReason, note: note.value,
     };
     fieldset.disabled = true; $('report-error').textContent = ''; announce('Sending your report');
     const result = await hubAccount(client, 'report_add', request);

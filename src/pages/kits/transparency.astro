@@ -1,0 +1,43 @@
+---
+export const prerender = false;
+import HubLayout from '../../layouts/HubLayout.astro';
+import HubClosed from '../../components/hub/HubClosed.astro';
+import { TRANSPARENCY_PERIOD_RE } from '../../data/pack-hub-contract';
+import { getHubState, hubIsClosed, hubResponseHeaders } from '../../lib/hub/state';
+import { getTransparencyIndex, getTransparencyReport } from '../../lib/hub/api';
+import { errorWording, formatDate, transparencyCount, transparencyLabel } from '../../lib/hub/wording';
+
+const asked = Astro.url.searchParams.get('period');
+const invalid = asked !== null && !TRANSPARENCY_PERIOD_RE.test(asked);
+const hub = await getHubState();
+const closed = hubIsClosed(hub);
+hubResponseHeaders(Astro.response, hub, invalid);
+const index = invalid || closed ? null : await getTransparencyIndex();
+const period = asked ?? (index?.ok ? index.data.periods[0] ?? null : null);
+const report = period && index?.ok ? await getTransparencyReport(period) : null;
+const missing = invalid || (report && !report.ok && report.status === 404);
+const failed = [index, report].find(result => result && !result.ok && result.status !== 404);
+if (missing) { Astro.response.status = 404; Astro.response.headers.set('Cache-Control', 'no-store'); }
+else if (failed) {
+  Astro.response.status = 503;
+  Astro.response.headers.set('Cache-Control', 'no-store');
+}
+---
+<HubLayout title="Kit hub transparency report" hub={hub} noindex={closed || !!missing || !!failed}>
+  <h1>Transparency report</h1>
+  {closed && !invalid ? <p>The kit hub isn't open yet, so there is nothing to report.</p>
+    : <>
+      <p>We publish these half-year counts voluntarily.</p>
+      {failed && !failed.ok && <p role="alert" class="hub-error">{errorWording(failed.code, failed)}</p>}
+      {missing && <p>That report isn't published.</p>}
+      {index?.ok && index.data.periods.length === 0 && <p>No report has been published yet.</p>}
+      {index?.ok && index.data.periods.length > 0 && <nav aria-label="Report periods">
+        <ul>{index.data.periods.map(value => <li><a href={`/kits/transparency/?period=${value}`} aria-current={value === period ? 'page' : undefined}>{value}</a></li>)}</ul>
+      </nav>}
+      {report?.ok && <section aria-labelledby="period-title">
+        <h2 id="period-title">{report.data.period}</h2>
+        <p>Published <time datetime={report.data.published_at}>{formatDate(report.data.published_at)}</time></p>
+        <dl>{Object.entries(report.data.counts).map(([key, value]) => <><dt>{transparencyLabel(key)}</dt><dd>{transparencyCount(value)}</dd></>)}</dl>
+      </section>}
+    </>}
+</HubLayout>

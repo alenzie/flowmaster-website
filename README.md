@@ -10,7 +10,7 @@ Built with **Astro 5** + **Tailwind CSS v4**, deployed to **Vercel**, which buil
 
 | Layer | Technology |
 |---|---|
-| Framework | Astro 5 (static pages; the pack hub pages render on the server) |
+| Framework | Astro 5 (static pages; the kit hub pages render on the server) |
 | Styling | Tailwind CSS v4 |
 | Backend / DB | fm-api on Railway (server code in `flowmastersuite`) |
 | Payments | Stripe portal sign-in link; static Premium return pages |

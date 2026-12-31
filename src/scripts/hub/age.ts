@@ -7,7 +7,7 @@ import { $, announce, browserPage } from './browser';
 const blocked = () => document.cookie.split(';').some(part => part.trim() === 'fm_hub_age_blocked=1');
 function showBlocked() {
   const content = $('hub-content'); content.replaceChildren();
-  const heading = document.createElement('h1'); heading.textContent = 'Pack hub age check';
+  const heading = document.createElement('h1'); heading.textContent = 'Kit hub age check';
   const result = document.createElement('p'); result.textContent = words.ageBlocked; result.tabIndex = -1;
   const home = document.createElement('a'); home.href = '/'; home.textContent = 'Flowmaster home';
   content.append(heading, result, home); announce(words.ageBlocked); result.focus();
@@ -17,7 +17,7 @@ async function start() {
   const hub = await browserPage();
   if (!hub) return;
   const query = new URLSearchParams(location.search);
-  const next = query.getAll('next').length === 1 ? validateHubReturn(query.get('next')) ?? '/packs/' : '/packs/';
+  const next = query.getAll('next').length === 1 ? validateHubReturn(query.get('next')) ?? '/kits/' : '/kits/';
   const form = $<HTMLFormElement>('hub-age-form');
   const result = $('age-result');
   async function proceed() {
@@ -60,7 +60,7 @@ async function start() {
     const age = now.getFullYear() - year - (now.getMonth() + 1 < month ? 1 : 0);
     form.reset();
     if (!readable || age < 13 || blocked()) {
-      document.cookie = 'fm_hub_age_blocked=1; Path=/packs; SameSite=Lax; Secure';
+      document.cookie = 'fm_hub_age_blocked=1; Path=/kits; SameSite=Lax; Secure';
       try { sessionStorage.removeItem('fm_hub_age_ok'); sessionStorage.removeItem('fm_hub_return'); } catch { /* The session cookie is the block. */ }
       showBlocked(); return;
     }

@@ -1,6 +1,7 @@
 import type { AccountRequest, MySubmission, MyComment } from '../../data/pack-hub-contract';
 import { hubAccount } from '../../lib/hub/account';
 import { isMyComment, isSubmission } from '../../lib/hub/private-data';
+import { isProfile } from '../../lib/hub/profile';
 import { submissionWords, versionWords, withdrawnWords, rejectionWording, formatDateTime, errorWording, words } from '../../lib/hub/wording';
 import { $, announce, browserPage, freeze, signedIn, signInPrompt } from './browser';
 
@@ -9,8 +10,8 @@ async function start() {
   const hub = await browserPage(); if (!hub) return;
   if (hub.state !== 'open') { $('hub-content').querySelectorAll('form, dialog').forEach(el => el.remove()); return; }
   let active = true; let busy = false; let cursor: string | null = null;
-  const client = await signedIn(() => { if (!active) return; active = false; $('mine-content').hidden = true; $<HTMLDialogElement>('mine-confirm').close(); signInPrompt('/packs/mine/'); announce(errorWording('unauthorized')); });
-  if (!client || !active) { if (active) signInPrompt('/packs/mine/'); return; }
+  const client = await signedIn(() => { if (!active) return; active = false; $('mine-content').hidden = true; $<HTMLDialogElement>('mine-confirm').close(); signInPrompt('/kits/mine/'); announce(errorWording('unauthorized')); });
+  if (!client || !active) { if (active) signInPrompt('/kits/mine/'); return; }
   $('mine-content').hidden = false;
   const dialog = $<HTMLDialogElement>('mine-confirm');
   function confirm(button: HTMLButtonElement, text: string): Promise<boolean> {
@@ -81,7 +82,7 @@ async function start() {
       if (row.withdrawn_kind === 'author' && row.version_revision !== null) action(li, 'Restore', 'Restore this version so it can be downloaded again?', { operation: 'version_restore_own', pack_id: row.pack_id, version: row.pack_version, expected_revision: row.version_revision });
       else if (row.withdrawn_kind !== 'author') {
         li.append(paragraph(words.withdrawnResponse));
-        const link = document.createElement('a'); link.href = '/packs/takedown/#uploaders'; link.textContent = 'Copyright and takedown'; li.append(link);
+        const link = document.createElement('a'); link.href = '/kits/takedown/#uploaders'; link.textContent = 'Copyright and takedown'; li.append(link);
       }
     }
     return li;
@@ -90,7 +91,7 @@ async function start() {
     const li = document.createElement('li');
     const labels: Record<MyComment['state'], string> = { pending: 'Waiting for review', approved: 'Published', rejected: 'Not accepted', removed: 'Removed', author_deleted: 'Deleted by you' };
     li.append(paragraph(`${labels[row.state]} · ${formatDateTime(row.created_at)}`));
-    const link = document.createElement('a'); link.href = `/packs/${row.pack_id}/`; link.textContent = 'View pack'; li.append(link);
+    const link = document.createElement('a'); link.href = `/kits/${row.pack_id}/`; link.textContent = 'View kit'; li.append(link);
     if (row.state !== 'author_deleted') action(li, 'Delete comment', 'Delete your comment?', { operation: 'comment_delete_own', comment_id: row.comment_id, expected_revision: row.revision });
     return li;
   }
@@ -115,11 +116,24 @@ async function start() {
     $('mine-comments').append(...result.data.items.filter(row => row.state !== 'author_deleted').map(comment));
     $('comments-empty').hidden = $('mine-comments').childElementCount !== 0; $('mine-more').hidden = cursor === null;
   }
-  async function loadAll() { announce('Loading your packs and comments'); await loadPacks(); if (active) await loadComments(); if (active) announce(''); }
+  async function loadAll() { announce('Loading your kits and comments'); await loadPacks(); if (active) await loadComments(); if (active) announce(''); }
   $('mine-more').addEventListener('click', async () => {
     if (!active || busy) return; busy = true; $<HTMLButtonElement>('mine-more').disabled = true;
     await loadComments(true); if ($('mine-more')) $<HTMLButtonElement>('mine-more').disabled = !active; busy = false;
   });
+  async function loadCompleteness() {
+    const result = await hubAccount(client!, 'profile_get', {});
+    if (!active || !result.ok) return;
+    const profile = result.data.profile;
+    if (!(profile === null || isProfile(profile))) return;
+    const gaps = profile === null ? [] : [
+      !profile.avatar && 'an avatar', !profile.bio && 'a bio', !Object.keys(profile.links).length && 'a link', !profile.featured.length && 'a featured kit',
+    ].filter(Boolean);
+    $('mine-profile-text').textContent = profile === null ? "You don't have a creator profile yet."
+      : gaps.length ? `Your creator profile: ${4 - gaps.length} of 4 filled in. Add ${gaps.join(', ')}.` : 'Your creator profile is filled in.';
+    $('mine-profile').hidden = false;
+  }
   await loadAll();
+  if (active) await loadCompleteness();
 }
 void start().catch(() => announce(words.unknown));

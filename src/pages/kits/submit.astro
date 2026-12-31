@@ -3,16 +3,16 @@ export const prerender = true;
 import HubBrowserShell from '../../components/hub/HubBrowserShell.astro';
 import { words } from '../../lib/hub/wording';
 ---
-<HubBrowserShell title="Submit a pack">
-  <h1>Submit a pack</h1>
-  <p><small>Pack hub policies: <a href="/packs/rules/">Community rules</a> · <a href="/packs/takedown/">Copyright and takedown</a> · <a href="/packs/privacy/">Privacy notice</a> · <a href="/packs/age/">Age notice</a></small></p>
+<HubBrowserShell title="Submit a kit">
+  <h1>Submit a kit</h1>
+  <p><small>Kit hub policies: <a href="/kits/rules/">Community rules</a> · <a href="/kits/takedown/">Copyright and takedown</a> · <a href="/kits/privacy/">Privacy notice</a> · <a href="/kits/age/">Age notice</a></small></p>
   <p id="submit-link-notice" hidden>{words.invalidSubmitLink}</p>
   <p id="submit-error" class="hub-error" role="alert" tabindex="-1"></p>
   <ol id="submit-steps" class="hub-steps">
     <li data-step="1" aria-current="step"><h2 id="step-1-title" tabindex="-1">Sign in</h2>
       <div data-step-panel="1">
         <p>{words.submitAccount}</p>
-        <div id="hub-signed-out"><a id="hub-signin" class="hub-button" href="/packs/age/?next=%2Fpacks%2Fsubmit">Sign in</a></div>
+        <div id="hub-signed-out"><a id="hub-signin" class="hub-button" href="/kits/age/?next=%2Fkits%2Fsubmit">Sign in</a></div>
         <p id="submit-email" hidden>{words.submitUnverified} <a href="/account">Your account page</a></p>
       </div>
     </li>
@@ -26,7 +26,7 @@ import { words } from '../../lib/hub/wording';
               <p id="handle-help"></p>
               <label><input id="profile-age" type="checkbox" required aria-describedby="profile-error" />{words.profileAge}</label>
             </div>
-            <label><input id="profile-rules" type="checkbox" required aria-describedby="profile-error" />{words.profileRules} (<a href="/packs/rules/">community rules</a>)</label>
+            <label><input id="profile-rules" type="checkbox" required aria-describedby="profile-error" />{words.profileRules} (<a href="/kits/rules/">community rules</a>)</label>
             <p id="profile-error" class="hub-error" role="alert"></p>
             <button type="submit">Save profile</button>
           </fieldset>
@@ -37,7 +37,7 @@ import { words } from '../../lib/hub/wording';
       <div data-step-panel="3" hidden>
         <p class="hub-trust" id="crops-notice">{words.crops}</p>
         <form id="submit-file" aria-describedby="file-error crops-notice">
-          <fieldset><legend>Exported pack file</legend>
+          <fieldset><legend>Exported kit file</legend>
             <label for="pack-file">Choose a .fmdt file</label>
             <input id="pack-file" type="file" accept=".fmdt" required aria-describedby="file-error crops-notice" />
             <p id="file-digest-result"></p>
@@ -72,6 +72,6 @@ import { words } from '../../lib/hub/wording';
       </div>
     </li>
   </ol>
-  <div id="submit-success" hidden><p tabindex="-1" id="submit-result">{words.submitSuccess}</p><a href="/packs/mine/">My packs</a></div>
+  <div id="submit-success" hidden><p tabindex="-1" id="submit-result">{words.submitSuccess}</p><a href="/kits/mine/">My kits</a></div>
 </HubBrowserShell>
 <script>import '../../scripts/hub/submit';</script>
